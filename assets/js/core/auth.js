@@ -14,14 +14,18 @@ function bindPasswordToggles(root) {
     b.innerHTML = icon(show ? "eye" : "eye-off", 18); input.focus({ preventScroll: true });
   }));
 }
+/* Fundo animado do login: grade discreta com traços de luz correndo pelas linhas.
+ * Só CSS (sem canvas nem timers); some com "reduzir movimento". */
+const authLines = (extra = "") => `<div class="auth-lines ${extra}" aria-hidden="true">${"<i></i>".repeat(6)}${'<i class="v"></i>'.repeat(4)}</div>`;
 function authFrame(inner) {
   return `<main class="auth">
     <section class="auth-art" aria-hidden="true">
+      ${authLines()}
       <div class="auth-brand">${brandMark(28)}<strong>Equipa</strong></div>
       <div class="auth-pitch"><h1>Controle dos computadores e carrinhos da escola.</h1><p>Retiradas, devoluções e conferência dos carrinhos, com o histórico guardado.</p></div>
       <small>E.E. Amador e Catharina · ${esc(config.version || "")}</small>
     </section>
-    <section class="auth-side"><div class="auth-card" id="auth-card">${inner}</div></section>
+    <section class="auth-side">${authLines("auth-lines-soft")}<div class="auth-card" id="auth-card">${inner}</div></section>
   </main>`;
 }
 function authErrorMessage(e) {

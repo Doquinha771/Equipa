@@ -16,6 +16,7 @@
   --shadow-2: 0 18px 40px -16px rgba(40, 30, 15, .35), 0 2px 6px rgba(40, 30, 15, .08);
   --overlay: rgba(28, 24, 18, .45);
   --nb-shell: #fffdf8; --nb-screen: #0f6b66; --nb-glow: #ffffff;
+  --nb-lid: #2f353d; --nb-glass: #1b2026; --nb-sheen: rgba(255, 255, 255, .28);
   --r-sm: 6px; --r: 9px; --r-lg: 12px;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --side: 236px; --tabbar: 64px;
@@ -37,6 +38,7 @@
   --shadow-2: 0 18px 44px -14px rgba(0, 0, 0, .75);
   --overlay: rgba(0, 0, 0, .6);
   --nb-shell: #1a1d21; --nb-screen: #3fb5a8;
+  --nb-lid: #3a424c; --nb-glass: #15191e; --nb-sheen: rgba(255, 255, 255, .22);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -55,6 +57,7 @@
     --shadow-2: 0 18px 44px -14px rgba(0, 0, 0, .75);
     --overlay: rgba(0, 0, 0, .6);
     --nb-shell: #1a1d21; --nb-screen: #3fb5a8;
+    --nb-lid: #3a424c; --nb-glass: #15191e; --nb-sheen: rgba(255, 255, 255, .22);
     color-scheme: dark;
   }
 }
@@ -229,7 +232,7 @@ small { font-size: 12.5px; }
 
 /* ---------- Login ---------- */
 .auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(420px, 560px); }
-.auth-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 40px 48px; color: #e9e3d8; background: #1f242b; overflow: hidden; --nb-shell: #1f242b; --nb-screen: #3fb5a8; }
+.auth-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 40px 48px; color: #e9e3d8; background: #1f242b; overflow: hidden; --nb-shell: #1f242b; --nb-screen: #3fb5a8; --nb-lid: #3a424c; --nb-glass: #14181c; }
 .auth-brand { display: flex; align-items: center; gap: 10px; font-size: 18px; color: #fff; }
 .auth-pitch h1 { font-size: clamp(26px, 3vw, 38px); line-height: 1.15; max-width: 15em; color: #fff; font-weight: 700; }
 .auth-pitch p { margin-top: 14px; color: #b9b3a8; max-width: 30em; font-size: 16px; }
@@ -244,6 +247,37 @@ small { font-size: 12.5px; }
 .auth-tabs { width: 100%; }
 .auth-tabs > button { flex: 1; }
 .auth-mobile-brand { display: none; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+
+/* ---------- Login: linhas animadas (1.4.0) ----------
+ * Grade fixa de 48 px + traços de luz que correm exatamente sobre as linhas da
+ * grade, em horários diferentes. Tudo em transform/opacity (leve, sem travar). */
+.auth-lines { --g: 48px; --grid: rgba(255, 255, 255, .055); --streak: #3fb5a8; position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--g) var(--g);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 25% 35%, #000 35%, transparent 85%); mask-image: radial-gradient(ellipse 90% 80% at 25% 35%, #000 35%, transparent 85%); }
+.auth-lines i { position: absolute; left: -35%; width: 35%; height: 1px; opacity: 0; background: linear-gradient(90deg, transparent, var(--streak) 70%, #fff); box-shadow: 0 0 8px var(--streak); animation: auth-streak 9s cubic-bezier(.45, 0, .25, 1) infinite; will-change: transform, opacity; }
+.auth-lines i.v { left: auto; top: -35%; width: 1px; height: 35%; background: linear-gradient(180deg, transparent, var(--streak) 70%, #fff); animation-name: auth-streak-v; }
+.auth-lines i:nth-child(1) { top: calc(var(--g) * 2); animation-delay: 0s; }
+.auth-lines i:nth-child(2) { top: calc(var(--g) * 4); animation-delay: 3.1s; animation-duration: 11s; }
+.auth-lines i:nth-child(3) { top: calc(var(--g) * 7); animation-delay: 5.6s; }
+.auth-lines i:nth-child(4) { top: calc(var(--g) * 10); animation-delay: 1.7s; animation-duration: 12s; }
+.auth-lines i:nth-child(5) { top: calc(var(--g) * 13); animation-delay: 7.2s; }
+.auth-lines i:nth-child(6) { top: calc(var(--g) * 16); animation-delay: 4.4s; animation-duration: 10s; }
+.auth-lines i:nth-child(7) { left: calc(var(--g) * 2); animation-delay: 2.3s; animation-duration: 10s; }
+.auth-lines i:nth-child(8) { left: calc(var(--g) * 5); animation-delay: 6.4s; }
+.auth-lines i:nth-child(9) { left: calc(var(--g) * 9); animation-delay: .9s; animation-duration: 12s; }
+.auth-lines i:nth-child(10) { left: calc(var(--g) * 12); animation-delay: 8.1s; animation-duration: 11s; }
+@keyframes auth-streak { 0% { transform: translateX(0); opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; } 70%, 100% { transform: translateX(420%); opacity: 0; } }
+@keyframes auth-streak-v { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; } 70%, 100% { transform: translateY(420%); opacity: 0; } }
+.auth-art > :not(.auth-lines) { position: relative; z-index: 1; }
+/* Lado do formulário: versão suave, sumindo no centro para não atrapalhar a leitura. */
+.auth-side { position: relative; overflow: hidden; }
+.auth-side > .auth-card { position: relative; z-index: 1; }
+.auth-lines-soft { --grid: color-mix(in srgb, var(--ink) 6%, transparent); --streak: var(--accent); opacity: .7;
+  -webkit-mask-image: radial-gradient(ellipse 55% 50% at 50% 50%, transparent 45%, #000 100%); mask-image: radial-gradient(ellipse 55% 50% at 50% 50%, transparent 45%, #000 100%); }
+.auth-lines-soft i { box-shadow: none; background: linear-gradient(90deg, transparent, var(--streak)); }
+.auth-lines-soft i.v { background: linear-gradient(180deg, transparent, var(--streak)); }
+@media (prefers-reduced-motion: reduce) { .auth-lines i { display: none; } }
 
 /* ---------- Estrutura ---------- */
 .shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100dvh; }
@@ -474,6 +508,9 @@ button.stat:hover { border-color: var(--line-strong); }
 /* Logo animado */
 .brand-glyph { color: var(--ink); }
 .notebook .nb-shell, .notebook .nb-base { fill: var(--nb-shell); stroke: currentColor; }
+/* Tampa pintada em grafite: por trás parece uma tampa de verdade e, aberta, vira a moldura escura da tela. */
+.notebook .nb-shell { fill: var(--nb-lid); }
+.notebook .nb-sheen { fill: none; stroke: var(--nb-sheen); stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .notebook .nb-keys { stroke: currentColor; opacity: .4; }
 .notebook .nb-screen { fill: var(--nb-screen); }
 .notebook .nb-cam { fill: currentColor; }
@@ -489,9 +526,10 @@ button.stat:hover { border-color: var(--line-strong); }
 .notebook .nb-lid { animation: nb-lid 8s linear infinite; }
 .notebook .nb-screen { animation: nb-screen 8s linear infinite; }
 .notebook .nb-cam { animation: nb-cam 8s linear infinite; }
+.notebook .nb-sheen { animation: nb-sheen 8s linear infinite; }
 .notebook .nb-code { animation: nb-code 8s linear infinite; }
 .notebook .nb-deck { animation: nb-deck 8s linear infinite; }
-.notebook.fast .nb-lid, .notebook.fast .nb-screen, .notebook.fast .nb-cam, .notebook.fast .nb-code, .notebook.fast .nb-deck { animation-duration: 3.2s; }
+.notebook.fast .nb-lid, .notebook.fast .nb-screen, .notebook.fast .nb-cam, .notebook.fast .nb-sheen, .notebook.fast .nb-code, .notebook.fast .nb-deck { animation-duration: 3.2s; }
 @keyframes nb-lid {
   0%, 8% { transform: scaleY(.07); animation-timing-function: cubic-bezier(.33, 0, .15, 1); }   /* fechado → abre */
   25% { transform: scaleY(1.03); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }          /* leve passada */
@@ -499,12 +537,14 @@ button.stat:hover { border-color: var(--line-strong); }
   88%, 100% { transform: scaleY(.07); }
 }
 @keyframes nb-screen {
-  0%, 22% { opacity: 0; fill: var(--nb-shell); }
-  25% { opacity: .55; fill: var(--nb-screen); }   /* tela acende */
-  27% { opacity: .35; }
-  31%, 68% { opacity: 1; fill: var(--nb-screen); }
-  73%, 100% { opacity: 0; fill: var(--nb-shell); } /* apaga antes de fechar */
+  0%, 22% { fill: var(--nb-glass); opacity: 1; }    /* tela apagada: vidro escuro */
+  25% { fill: var(--nb-screen); opacity: .7; }      /* acende */
+  27% { opacity: .45; }
+  31%, 68% { fill: var(--nb-screen); opacity: 1; }
+  73%, 100% { fill: var(--nb-glass); opacity: 1; }  /* apaga antes de fechar */
 }
+/* Reflexo no vidro: aparece com a tela apagada e some quando ela acende. */
+@keyframes nb-sheen { 0%, 22% { opacity: 1; } 26%, 70% { opacity: 0; } 75%, 100% { opacity: 1; } }
 @keyframes nb-cam { 0%, 24% { opacity: 0; } 30%, 70% { opacity: 1; } 74%, 100% { opacity: 0; } }
 @keyframes nb-code {
   0%, 33% { stroke-dashoffset: 12; opacity: 0; animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
@@ -520,7 +560,8 @@ button.stat:hover { border-color: var(--line-strong); }
 .side-brand .notebook *, .auth-brand .notebook * { animation-duration: 10s !important; }
 /* Movimento reduzido: notebook parado, aberto e com a tela acesa. */
 @media (prefers-reduced-motion: reduce) {
-  .notebook .nb-lid, .notebook .nb-screen, .notebook .nb-cam, .notebook .nb-code, .notebook .nb-deck { animation: none !important; transform: none; opacity: 1; stroke-dashoffset: 0; }
+  .notebook .nb-lid, .notebook .nb-screen, .notebook .nb-cam, .notebook .nb-code, .notebook .nb-deck, .notebook .nb-sheen { animation: none !important; transform: none; opacity: 1; stroke-dashoffset: 0; }
+  .notebook .nb-screen { fill: var(--nb-screen); } .notebook .nb-sheen { opacity: 0; }
 }
 
 
