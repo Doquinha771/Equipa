@@ -79,7 +79,8 @@ function renderAuth(scan = null, urlEvent = null) {
     e.preventDefault(); const b = qs('[type="submit"]', e.currentTarget); setBusy(b, true, "Entrando…");
     const { error } = await supabase.auth.signInWithPassword({ email: qs("#login-email").value.trim(), password: qs("#login-password").value, remember: qs("#login-remember").checked });
     setBusy(b, false);
-    if (error) notify(/email not confirmed/i.test(error.message) ? "Confirme seu e-mail antes de entrar. Veja a caixa de entrada e o spam." : errText(error), "error");
+    // 1.4.0: sem confirmação por e-mail. Se o servidor ainda pedir, é configuração do Supabase (ver supabase/README.md).
+    if (error) notify(/email not confirmed/i.test(error.message) ? "Esta conta ainda não foi liberada no servidor. Avise a administração para concluir o cadastro." : errText(error), "error");
   });
   qs("#signup-form").addEventListener("submit", async e => {
     e.preventDefault(); const b = qs('[type="submit"]', e.currentTarget); setBusy(b, true, "Criando…");
@@ -88,14 +89,14 @@ function renderAuth(scan = null, urlEvent = null) {
     setBusy(b, false); if (error) return notify(errText(error), "error");
     if (data.session) { await supabase.rpc("accept_legal_documents", { p_terms_version: config.legalTermsVersion, p_privacy_version: config.privacyVersion }); return notify("Conta criada.", "success"); }
     setTab("login"); qs("#login-email").value = email;
-    notify("Conta criada. Abra o link enviado para seu e-mail para confirmar.", "success");
+    notify("Conta criada. Entre com seu e-mail e senha; o acesso fica liberado depois da aprovação da administração.", "success");
   });
   qs("#forgot").addEventListener("click", () => openForgotPassword(qs("#login-email").value.trim()));
   if (urlEvent?.type === "error") openForgotPassword(qs("#login-email").value.trim());
 }
 function openForgotPassword(prefill = "") {
   const m = openSheet({ size: "sm", title: "Recuperar senha", subtitle: "Enviaremos um link para criar uma nova senha.",
-    body: `<form id="forgot-form" class="stack">${authField({ id: "forgot-email", label: "E-mail da conta", type: "email", ic: "mail", placeholder: "nome@al.educacao.sp.gov.br", autocomplete: "email", extra: `inputmode="email" required value="${esc(prefill)}"` })}<button class="link" type="button" id="forgot-resend">Não recebi o e-mail de confirmação da conta</button></form>`,
+    body: `<form id="forgot-form" class="stack">${authField({ id: "forgot-email", label: "E-mail da conta", type: "email", ic: "mail", placeholder: "nome@al.educacao.sp.gov.br", autocomplete: "email", extra: `inputmode="email" required value="${esc(prefill)}"` })}</form>`,
     foot: `<button class="btn" type="button" data-close>Cancelar</button><button class="btn btn-primary" type="submit" form="forgot-form">Enviar link</button>` });
   const input = qs("#forgot-email", m); setTimeout(() => input?.focus(), 60);
   qs("#forgot-form", m).addEventListener("submit", async e => {
@@ -103,12 +104,6 @@ function openForgotPassword(prefill = "") {
     const { error } = await supabase.auth.resetPasswordForEmail(input.value.trim()); setBusy(b, false);
     if (error) return notify(errText(error), "error");
     m.close(); notify("Se o e-mail estiver cadastrado, o link chegará em instantes.", "success");
-  });
-  qs("#forgot-resend", m).addEventListener("click", async () => {
-    if (!input.reportValidity()) return;
-    const { error } = await supabase.auth.resend({ type: "signup", email: input.value.trim() });
-    if (error) return notify(errText(error), "error");
-    m.close(); notify("Novo e-mail de confirmação enviado.", "success");
   });
 }
 function maskEmail(v = "") { const [n, d] = String(v).split("@"); if (!d) return "—"; return `${n.slice(0, 2)}${"*".repeat(Math.min(5, Math.max(2, n.length - 2)))}@${d}`; }

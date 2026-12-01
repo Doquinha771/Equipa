@@ -77,6 +77,54 @@ Para conferir:
 select to_regprocedure('public.equipa_purge_equipment(uuid[])') is not null as purge_ok;
 ```
 
+## 1.4.0 — Patch Notes (A APLICAR)
+
+Ainda **não foi aplicada nem testada no banco real**: foi escrita a partir destes
+arquivos, sem acesso ao banco. Faça nesta ordem:
+
+1. **Backup**: Supabase → Database → Backups (ou exporte antes).
+2. **SQL Editor** → cole e rode
+   `migrations/20261201000000_equipa_1_4_0_patch_notes.sql`. É uma transação só:
+   se der erro, nada muda. Envie a mensagem de erro, se houver.
+3. **Desligar o e-mail de confirmação**: Authentication → Sign In / Providers →
+   Email → desmarque **Confirm email** → Save. Sem isso o Supabase continua
+   mandando o e-mail (e travando cadastros no limite de e-mails do plano gratuito).
+   A aprovação de cada conta continua sendo feita na tela Usuários.
+4. **Mais usuários ao mesmo tempo**: Authentication → Rate Limits. Na escola todos
+   saem pelo mesmo IP, então aumente:
+   - *Sign-ups and sign-ins* (por 5 min, por IP): de 30 para **300**;
+   - *Token refreshes* (por 5 min, por IP): de 150 para **1500**;
+   - *Token verifications*: **300**.
+   Mesmo no limite, o site 1.4.0 coloca o pedido na fila e tenta de novo sozinho.
+5. Confira se **pg_cron** está ativo (Database → Extensions). Sem ele, a limpeza
+   automática não é agendada (a tela Armazenamento avisa).
+
+Para conferir depois de rodar:
+
+```sql
+select
+  to_regprocedure('public.equipa_storage_manage(text,jsonb)') is not null as armazenamento,
+  to_regprocedure('private.equipa_purge_rows(regclass,text,text[],integer)') is not null as exclusao_real,
+  (select count(*) from auth.users where email_confirmed_at is null) as contas_sem_confirmar,
+  (select string_agg(jobname, ', ') from cron.job where jobname like 'equipa-%') as agendamentos;
+```
+
+O que muda:
+
+- `equipa_purge_equipment` **apaga** o equipamento e o que aponta para ele (todas as
+  chaves estrangeiras sem cascata, até 5 níveis, via `private.equipa_purge_rows`), e
+  as retiradas que ficarem vazias. Emprestado ou com manutenção aberta não muda. Se
+  alguma trava do banco recusar, aquele equipamento só sai do catálogo e o motivo
+  volta para a tela (subtransação; nada fica pela metade).
+- `equipa_storage_policy` / `equipa_storage_cleanups` + `equipa_storage_manage`
+  (status, prévia, regras, limpeza com `LIBERAR`). A limpeza apaga auditoria mais
+  antiga que `audit_days` (padrão 180) e, só se `history_days` > 0, retiradas
+  devolvidas mais antigas que isso. Nunca apaga equipamentos, carrinhos, contas,
+  retiradas abertas ou manutenção aberta.
+- Cron: remove `equipa-audit-pressure`, cria `equipa-storage-guard` (diário, 06:20 UTC)
+  e `equipa-storage-vacuum` (domingo, 06:40 UTC).
+- Índices novos só quando a tabela não tem índice começando pela mesma coluna.
+
 ## Pontos de atenção
 
 - Alterações em equipamentos (cadastro, edição, desativação, reativação) são

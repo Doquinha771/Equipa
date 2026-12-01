@@ -6,7 +6,7 @@ O Equipa registra quem retirou cada equipamento, até quando, onde está, em qua
 carrinho fica guardado e o histórico de tudo. É um site estático (GitHub Pages)
 ligado a um projeto Supabase (PostgreSQL), sem servidor próprio e sem etapa de build.
 
-Versão atual: **1.3.0** (`assets/js/config.js`).
+Versão atual: **1.4.0** (`assets/js/config.js`).
 
 ## O que o sistema faz
 
@@ -23,6 +23,7 @@ Versão atual: **1.3.0** (`assets/js/config.js`).
 | **Manutenção** | Pendências por tempo parado, abrir pela própria tela, concluir com resolução. |
 | **Relatórios** | Indicadores agregados no PostgreSQL, períodos rápidos e exportação CSV. |
 | **Usuários** | Contas pendentes em destaque, aprovação, cargos, remoção de acesso e banimento (Edge Function). |
+| **Armazenamento** | Uso do banco, como o espaço está alocado, estimativa de quando enche, limpeza automática e manual (1.4.0). |
 | **Auditoria** | Eventos paginados no servidor, filtros por tipo e ação, destaque para exclusões e bloqueios. |
 | **Configurações** | Fichas de modelo, campos personalizados dos equipamentos e lista de locais da escola. |
 
@@ -30,6 +31,11 @@ Perfis: **Aluno**, **Professor** e **Administrador**. Gestão (manutenção, rel
 usuários, auditoria, configurações, cadastro e exclusões) é só da administração —
 e o banco confirma isso em cada operação.
 
+
+## Novidades
+
+Veja `docs/PATCH-NOTES-1.4.0.md`. A parte do banco da 1.4.0 tem passos no painel do
+Supabase: `supabase/README.md`, seção 1.4.0.
 
 ## Licença
 

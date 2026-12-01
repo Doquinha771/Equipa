@@ -135,6 +135,7 @@ const ICONS = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9 7 7m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/>',
   board: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>',
   sheet: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  storage: '<ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6M4 11.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6"/>',
   select: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/>'
 };
 function icon(name, size = 20) {
@@ -288,7 +289,10 @@ function enableMarquee(host, { item = "[data-id]", onSelect, enabled = () => tru
     if (e.pointerType !== "mouse" || e.button !== 0 || !enabled()) return;
     if (e.target.closest("input,select,textarea,a,label,[data-no-marquee],.group-actions,.group-toggle")) return;
     const sx = e.clientX, sy = e.clientY;
-    const scroller = host.closest(".sheet-body") || null;
+    // Rola a área certa: a própria lista quando ela tem barra de rolagem (ex.: etiquetas), senão a janela.
+    const scrollable = el => { const s = getComputedStyle(el); return /(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight; };
+    let scroller = null;
+    for (let el = host; el && el !== document.body; el = el.parentElement) if (scrollable(el)) { scroller = el; break; }
     let box = null, hits = [], moved = false, lastEv = e, timer = 0;
     const items = () => qsa(item, host).filter(el => !el.disabled);
     let startScroll = scroller ? scroller.scrollTop : window.scrollY;

@@ -15,6 +15,9 @@ async function renderHome(gen) {
     supabase.rpc("home_withdrawals", { p_query: null }),
     supabase.rpc("overdue_withdrawals_count")
   ]);
+  // Números de cada comanda (cache curto, as outras telas pedem o mesmo).
+  const codesOf = new Map();
+  try { (await loadOpenWithdrawals()).forEach(w => codesOf.set(String(w.id), w.pending.map(i => i.equipments?.code).filter(Boolean).sort(numSort))); } catch {}
   if (!alive(gen)) return;
   const overdue = Number(overdueRes?.data || 0);
   const isLate = r => !r.returned_at && r.status !== "returned" && r.due_at && new Date(r.due_at).getTime() < Date.now();
@@ -33,8 +36,8 @@ async function renderHome(gen) {
     <section class="card">
       <header class="card-head"><h2>Fora agora</h2>${rows.length ? `<button type="button" class="link" id="see-moves">Abrir painel</button>` : ""}</header>
       ${rows.length ? `<div class="rows">${rows.map(r => {
-        const late = isLate(r), n = Number(r.pending_count || r.total_count || 1);
-        return `<button type="button" class="row ${late ? "row-late" : ""}" data-w="${esc(r.withdrawal_id)}"><span class="row-dot"></span><span class="row-main"><b>${esc(r.custodian_name || r.responsible_name || "Não identificado")}</b><small>${esc([r.class_name, r.destination].filter(Boolean).join(" · ") || "Sem turma")} · ${n} ${n === 1 ? "equipamento" : "equipamentos"}</small></span><span class="row-side ${late ? "danger" : ""}">${esc(relativeDue(r.due_at))}</span>${icon("chevron", 16)}</button>`;
+        const late = isLate(r), n = Number(r.pending_count || r.total_count || 1), codes = codesOf.get(String(r.withdrawal_id)) || [];
+        return `<button type="button" class="row home-out ${late ? "row-late" : ""}" data-w="${esc(r.withdrawal_id)}"><span class="row-dot"></span><span class="row-main"><b>${esc(r.custodian_name || r.responsible_name || "Não identificado")}</b><small>${esc([r.class_name, r.destination].filter(Boolean).join(" · ") || "Sem turma")} · ${n} ${n === 1 ? "equipamento" : "equipamentos"}</small></span>${codes.length ? `<span class="t-items home-codes">${codes.slice(0, 8).map(c => `<span class="t-item">${esc(c)}</span>`).join("")}${codes.length > 8 ? `<span class="t-item">+${codes.length - 8}</span>` : ""}</span>` : ""}<span class="row-side ${late ? "danger" : ""}">${esc(relativeDue(r.due_at))}</span>${icon("chevron", 16)}</button>`;
       }).join("")}</div>` : emptyState("Nenhum equipamento fora", "Quando alguém retirar, a comanda aparece aqui.", "check")}
     </section>`;
   qs("#a-out").addEventListener("click", () => openCounter());

@@ -50,10 +50,11 @@ async function renderMoves(gen) {
       <div class="segmented segmented-lg" role="tablist"><button type="button" role="tab" data-tab="now" class="${s.tab === "now" ? "on" : ""}">${icon("board", 17)}<span>Painel</span></button><button type="button" role="tab" data-tab="history" class="${s.tab === "history" ? "on" : ""}">${icon("clock", 17)}<span>Histórico</span></button></div>
       <div class="toolbar-end">${state.profile?.role !== "student" ? `<button type="button" class="btn" id="mv-sheet">${icon("sheet", 18)}<span>Planilha</span></button>` : ""}<button type="button" class="btn" id="mv-back">${icon("back", 18)}<span>Receber</span></button><button type="button" class="btn btn-primary" id="mv-out">${icon("out", 18)}<span>Retirar</span></button></div></div>
     <div class="toolbar"><label class="search">${icon("search", 18)}<input id="mv-q" type="search" value="${esc(s.q)}" placeholder="Pessoa, turma, local ou número" autocomplete="off"></label>
-      ${s.tab === "now" ? `<div class="segmented" role="group" aria-label="Quais retiradas"><button type="button" data-scope="all" class="${s.scope === "all" ? "on" : ""}">Todas</button><button type="button" data-scope="mine" class="${s.scope === "mine" ? "on" : ""}">Minhas</button></div>` : `<div class="segmented" role="group">${[["", "Todos"], ["open", "Em aberto"], ["returned", "Devolvidos"]].map(([v, l]) => `<button type="button" data-h="${v}" class="${s.hStatus === v ? "on" : ""}">${l}</button>`).join("")}</div>`}</div>
+      ${s.tab === "now" ? `<div class="segmented" role="group" aria-label="Como mostrar"><button type="button" data-layout="board" class="${s.layout !== "items" ? "on" : ""}" title="Comandas por urgência">${icon("board", 16)}<span>Comandas</span></button><button type="button" data-layout="items" class="${s.layout === "items" ? "on" : ""}" title="Cada computador retirado numa linha">${icon("list", 16)}<span>Por computador</span></button></div><div class="segmented" role="group" aria-label="Quais retiradas"><button type="button" data-scope="all" class="${s.scope === "all" ? "on" : ""}">Todas</button><button type="button" data-scope="mine" class="${s.scope === "mine" ? "on" : ""}">Minhas</button></div>` : `<div class="segmented" role="group">${[["", "Todos"], ["open", "Em aberto"], ["returned", "Devolvidos"]].map(([v, l]) => `<button type="button" data-h="${v}" class="${s.hStatus === v ? "on" : ""}">${l}</button>`).join("")}</div>`}</div>
     <div id="mv-body">${loadingState()}</div>`;
   qsa("[data-tab]").forEach(b => b.addEventListener("click", () => { s.tab = b.dataset.tab; renderMoves(++viewGen); }));
   qsa("[data-scope]").forEach(b => b.addEventListener("click", () => { s.scope = b.dataset.scope; qsa("[data-scope]").forEach(x => x.classList.toggle("on", x === b)); paint(); }));
+  qsa("[data-layout]").forEach(b => b.addEventListener("click", () => { s.layout = b.dataset.layout; qsa("[data-layout]").forEach(x => x.classList.toggle("on", x === b)); paint(); }));
   qsa("[data-h]").forEach(b => b.addEventListener("click", () => { s.hStatus = b.dataset.h; renderMoves(++viewGen); }));
   qs("#mv-out").addEventListener("click", () => openCounter());
   qs("#mv-back").addEventListener("click", openReturnPicker);
@@ -69,7 +70,7 @@ async function renderMoves(gen) {
   } catch (error) { if (alive(gen)) qs("#mv-body").innerHTML = emptyState("Não foi possível carregar.", errText(error), "warn"); return; }
   if (!alive(gen)) return;
   const codeOf = new Map(devices.map(d => [String(d.id), d]));
-  const tickets = ws.map(w => ({ id: w.id, mine: w.requested_by === me, name: w.custodian_name || w.responsible_name || "Não identificado", role: w.custodian_role, declared: w.custody_mode === "delegate", place: [w.class_name, w.destination].filter(Boolean).join(" · "), start: w.withdrawn_at, due: w.due_at, purpose: w.checkout_purpose, items: w.pending.map(i => ({ id: i.equipment_id, code: i.equipments?.code || codeOf.get(String(i.equipment_id))?.code || "?" })).sort((a, b) => numSort(a.code, b.code)) }));
+  const tickets = ws.map(w => ({ id: w.id, mine: w.requested_by === me, name: w.custodian_name || w.responsible_name || "Não identificado", role: w.custodian_role, declared: w.custody_mode === "delegate", place: [w.class_name, w.destination].filter(Boolean).join(" · "), start: w.withdrawn_at, due: w.due_at, purpose: w.checkout_purpose, items: w.pending.map(i => ({ id: i.equipment_id, code: i.equipments?.code || codeOf.get(String(i.equipment_id))?.code || "?", model: i.equipments?.model || codeOf.get(String(i.equipment_id))?.model || "" })).sort((a, b) => numSort(a.code, b.code)) }));
   // Para quem não é admin: equipamentos fora que não estão nas próprias retiradas.
   const covered = new Set(tickets.flatMap(tk => tk.items.map(i => String(i.id))));
   const others = new Map();
@@ -77,7 +78,7 @@ async function renderMoves(gen) {
     if (covered.has(String(o.equipment_id))) continue;
     const k = `${o.holder_name}|${o.declared ? 1 : 0}`;
     if (!others.has(k)) others.set(k, { readonly: true, name: o.holder_name || "Não identificado", role: o.holder_role, declared: o.declared, items: [] });
-    others.get(k).items.push({ id: o.equipment_id, code: codeOf.get(String(o.equipment_id))?.code || "?" });
+    others.get(k).items.push({ id: o.equipment_id, code: codeOf.get(String(o.equipment_id))?.code || "?", model: codeOf.get(String(o.equipment_id))?.model || "" });
   }
   const readonly = [...others.values()].map(x => ({ ...x, items: x.items.sort((a, b) => numSort(a.code, b.code)) }));
 
@@ -97,16 +98,45 @@ async function renderMoves(gen) {
         <div><b>${outCount}</b><span>fora agora</span></div><div><b>${live.length + ro.length}</b><span>${live.length + ro.length === 1 ? "comanda" : "comandas"}</span></div>
         <div class="${cols.late.length ? "is-late" : ""}"><b>${cols.late.length}</b><span>${cols.late.length === 1 ? "atrasada" : "atrasadas"}</span></div><div><b>${doneList.length}</b><span>recebidas hoje</span></div></div>
       ${!isAdmin() && !mineOnly && ro.length ? `<p class="hint">${icon("info", 14)} Comandas de outras pessoas mostram só quem está com cada número. Prazo, turma e local ficam visíveis para quem registrou e para a coordenação.</p>` : ""}
-      <div class="board">
+      ${s.layout === "items" ? itemsHtml(live, ro) : `<div class="board">
         ${col("late", "Atrasadas", cols.late)}
         ${col("soon", "Vencem em até 1 h", cols.soon)}
         ${col("ok", "No prazo", cols.ok, ro.map(ticketHtml).join(""))}
         <section class="lane lane-done"><header class="lane-head"><span class="lane-dot"></span><h2>Recebidas hoje</h2><b>${doneList.length}</b></header><div class="lane-body">${doneList.map(w => `<button type="button" class="ticket t-done" data-w="${esc(w.id)}"><header class="t-top"><span class="t-no">#${esc(w.id)}</span><span class="t-time">${esc(hhmm(w.returned_at))}</span></header><div class="t-who"><b>${esc(w.custodian_name || w.responsible_name || "—")}</b><small>${esc([w.class_name, w.destination].filter(Boolean).join(" · "))}</small></div><div class="t-items">${(w.withdrawal_items || []).map(i => `<span class="t-item">${icon("laptop", 13)}${esc(i.equipments?.code || "?")}</span>`).join("")}</div></button>`).join("") || `<p class="lane-empty">Nada recebido hoje.</p>`}</div></section>
-      </div>`;
+      </div>`}`;
+    qsa("[data-out-dev]").forEach(b => {
+      b.addEventListener("click", e => { if (e.target.closest("[data-receive],[data-w-open]")) return; openDevice(b.dataset.outDev); });
+      b.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === b) openDevice(b.dataset.outDev); });
+    });
+    qsa("[data-w-open]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); openWithdrawal(b.dataset.wOpen); }));
     qsa("[data-w]").forEach(b => b.addEventListener("click", e => { if (e.target.closest("[data-receive]")) return; openWithdrawal(b.dataset.w); }));
     qsa("[data-receive]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); openWithdrawal(b.dataset.receive, { receiveAll: true }); }));
     qsa("[data-ro]").forEach(b => b.addEventListener("click", () => { const tk = ro[Number(b.dataset.ro)]; if (tk) openReadonlyTicket(tk); }));
   };
+  /* Cada computador fora numa linha: número grande, modelo, com quem, onde, há quanto tempo e prazo. */
+  const itemsHtml = (live, ro) => {
+    const rank = { late: 0, soon: 1, ok: 2, other: 3 };
+    const list = [
+      ...live.flatMap(tk => tk.items.map(i => ({ ...i, tk, t: tone(tk.due) }))),
+      ...ro.flatMap(tk => tk.items.map(i => ({ ...i, tk, t: "other" })))
+    ].sort((a, b) => rank[a.t] - rank[b.t] || new Date(a.tk.due || 8.64e15) - new Date(b.tk.due || 8.64e15) || numSort(a.code, b.code));
+    if (!list.length) return emptyState("Nenhum computador fora agora.", "Quando alguém retirar, cada computador aparece aqui numa linha.", "check");
+    const dueTxt = tk => { if (!tk.due) return tk.readonly ? "—" : "Sem prazo"; const m = minutesTo(tk.due); return `${hhmm(tk.due)}${dayLabel(tk.due) !== "hoje" ? ` ${dayLabel(tk.due)}` : ""} · ${m < 0 ? "atrasada há" : "em"} ${span(m)}`; };
+    return `<section class="card out-table" aria-label="Computadores retirados">
+      <div class="out-row out-head" aria-hidden="true"><span>Nº</span><span>Modelo</span><span>Com quem</span><span>Onde</span><span>Saiu</span><span>Prazo</span><span></span></div>
+      ${list.map(x => `<div class="out-row o-${x.t}" data-out-dev="${esc(x.id)}" role="button" tabindex="0" aria-label="Nº ${esc(x.code)} com ${esc(x.tk.name)}">
+        <span class="o-num">${esc(x.code)}</span>
+        <span class="o-model">${esc(x.model || "—")}</span>
+        <span class="o-who"><b>${esc(x.tk.name)}</b>${x.tk.role ? `<small>${esc(roleLabel(x.tk.role))}${x.tk.declared ? " · declarado" : ""}</small>` : ""}</span>
+        <span class="o-place">${esc(x.tk.place || "—")}</span>
+        <span class="o-since">${x.tk.start ? `${esc(hhmm(x.tk.start))}<small>há ${span(Math.round((Date.now() - new Date(x.tk.start)) / 60000))}</small>` : "—"}</span>
+        <span class="o-due">${esc(dueTxt(x.tk))}</span>
+        <span class="o-act">${x.tk.readonly ? "" : `<button type="button" class="btn btn-sm btn-ghost" data-w-open="${esc(x.tk.id)}" title="Ver a comanda #${esc(x.tk.id)}">#${esc(x.tk.id)}</button><button type="button" class="btn btn-sm ${x.t === "late" ? "btn-danger" : "btn-primary"}" data-receive="${esc(x.tk.id)}">${icon("back", 15)}Receber</button>`}</span>
+      </div>`).join("")}
+    </section>`;
+  };
+  /** Quanto do prazo já foi usado (0–100), para a barra da comanda. */
+  const usedPct = tk => { if (!tk.due || !tk.start) return null; const a = new Date(tk.start).getTime(), b = new Date(tk.due).getTime(); return b > a ? Math.max(0, Math.min(100, Math.round((Date.now() - a) * 100 / (b - a)))) : 100; };
   const ticketHtml = tk => {
     if (tk.readonly) {
       const i = readonly.indexOf(tk);
@@ -116,7 +146,8 @@ async function renderMoves(gen) {
     return `<article class="ticket t-${tone(tk.due)}" data-w="${esc(tk.id)}" tabindex="0" role="button" aria-label="Comanda ${esc(tk.id)} de ${esc(tk.name)}">
       <header class="t-top"><span class="t-no">#${esc(tk.id)}</span>${tk.mine ? `<span class="t-mine">minha</span>` : ""}<span class="t-time" data-since="${esc(tk.start || "")}">${tk.start ? span(Math.round((Date.now() - new Date(tk.start)) / 60000)) : ""}</span></header>
       <div class="t-who"><b>${esc(tk.name)}</b><small>${[tk.role ? roleLabel(tk.role) : "", tk.declared ? "declarado" : "", tk.place].filter(Boolean).map(esc).join(" · ")}</small></div>
-      <div class="t-items">${tk.items.map(i => `<span class="t-item">${icon("laptop", 13)}${esc(i.code)}</span>`).join("")}</div>
+      <div class="t-items">${tk.items.map(i => `<span class="t-item" title="${esc(i.model || "")}">${icon("laptop", 13)}${esc(i.code)}</span>`).join("")}</div>
+      ${usedPct(tk) == null ? "" : `<div class="t-bar" role="img" aria-label="${usedPct(tk)}% do prazo usado"><i style="width:${usedPct(tk)}%"></i></div>`}
       <footer class="t-foot"><span class="t-due" data-due="${esc(tk.due || "")}">${tk.due ? `${late ? "Atrasada" : "Até"} ${esc(hhmm(tk.due))}${dayLabel(tk.due) !== "hoje" ? ` ${esc(dayLabel(tk.due))}` : ""} · ${late ? "há" : "em"} ${span(m)}` : "Sem prazo"}</span><button type="button" class="btn btn-sm ${late ? "btn-danger" : "btn-primary"}" data-receive="${esc(tk.id)}">${icon("back", 15)}Receber</button></footer>
     </article>`;
   };

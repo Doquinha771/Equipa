@@ -13,6 +13,23 @@ const { supabase, config } = window.EquipaSupabase || {};
 if (!supabase || !config) throw new Error("Cliente Supabase não inicializado.");
 const app = qs("#app");
 
+/* ===================== Fila de acesso (1.4.0) ===================== */
+/* Muitos acessos ao mesmo tempo: o cliente espera a vez e tenta de novo sozinho.
+ * Esta faixa avisa quem está esperando, para ninguém recarregar a página. */
+(() => {
+  let bar = null, timer = 0, last = { waiting: 0, retrying: 0, nextAt: 0 };
+  const paint = () => {
+    const { waiting, retrying, nextAt } = last;
+    if (!retrying) { clearInterval(timer); timer = 0; bar?.classList.add("out"); setTimeout(() => { if (!last.retrying) { bar?.remove(); bar = null; } }, 250); return; }
+    if (!bar) { bar = document.createElement("div"); bar.className = "queue-bar"; bar.setAttribute("role", "status"); document.body.append(bar); }
+    bar.classList.remove("out");
+    const secs = Math.max(1, Math.ceil((nextAt - Date.now()) / 1000));
+    bar.innerHTML = `<span class="spin" aria-hidden="true"></span><span><b>Muitos acessos ao mesmo tempo.</b> Você está na fila${waiting ? ` (${waiting + retrying} pedido${waiting + retrying === 1 ? "" : "s"} esperando)` : ""} — tentando de novo em ${secs} s. Não precisa recarregar.</span>`;
+    if (!timer) timer = setInterval(paint, 1000);
+  };
+  supabase.onQueue?.(info => { last = info; paint(); });
+})();
+
 /* ===================== Tema ===================== */
 const THEME_KEY = "equipa-visual-theme";
 try {
@@ -113,6 +130,9 @@ function errText(error) {
     EQUIPA_CART_OVER_CAPACITY: "Há mais equipamentos do que vagas no carrinho. Aumente as vagas ou retire números.",
     EQUIPA_CART_NUMBER_TAKEN: "Já existe um carrinho ativo com esse número. Escolha outro número.",
     EQUIPA_CART_NOT_FOUND: "Carrinho não encontrado. Atualize a página.",
+    EQUIPA_PURGE_SIZE_INVALID: "Selecione de 1 a 500 equipamentos para apagar.",
+    EQUIPA_STORAGE_CONFIRM_REQUIRED: "Digite LIBERAR para confirmar a limpeza.",
+    EQUIPA_STORAGE_ACTION_INVALID: "Ação de armazenamento desconhecida. Atualize a página.",
   });
   if (map[code]) return map[code];
   // Erros com lista de números: EQUIPA_CART_UNKNOWN_CODES:1, 2 / EQUIPA_CART_EQUIPMENT_TAKEN:3, 4

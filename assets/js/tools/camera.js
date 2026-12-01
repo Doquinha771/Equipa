@@ -186,6 +186,7 @@ const EquipaCamera = (() => {
         if (r.progress) expected = r.progress.expected, idle.seen = r.progress.seen;
         flash(r.text, r.ok ? "ok" : "warn");
         if (navigator.vibrate) try { navigator.vibrate(r.ok ? 35 : [40, 60, 40]); } catch {}
+        beep(r.ok);
       }
       idle();
     }
@@ -251,19 +252,37 @@ const EquipaCamera = (() => {
     });
 
     /* --- códigos (automático) --- */
+    /* 1.4.0: o leitor alterna entre o quadro inteiro (reduzido) e o recorte do
+     * quadro-guia em resolução maior — QR pequeno ou longe é achado bem mais rápido. */
+    const scanCanvas = document.createElement("canvas");
+    const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+    let scanFlip = false;
     async function detectCodes(src) {
       try {
         if (detector) { const r = await detector.detect(src); if (r?.[0]?.rawValue) return { value: r[0].rawValue, format: r[0].format }; }
         if (jsQR) {
           const w = src.videoWidth || src.width, h = src.videoHeight || src.height; if (!w || !h) return null;
-          const s = Math.min(1, 720 / w), c = document.createElement("canvas"); c.width = w * s; c.height = h * s;
-          const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.drawImage(src, 0, 0, c.width, c.height);
-          const q = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" });
+          scanFlip = !scanFlip;
+          const area = scanFlip && src.videoWidth ? roi() : { x: 0, y: 0, w: 1, h: 1 };
+          const sw = w * area.w, sh = h * area.h, s = Math.min(1, 640 / sw);
+          scanCanvas.width = Math.round(sw * s); scanCanvas.height = Math.round(sh * s);
+          scanCtx.drawImage(src, w * area.x, h * area.y, sw, sh, 0, 0, scanCanvas.width, scanCanvas.height);
+          const q = jsQR(scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height).data, scanCanvas.width, scanCanvas.height, { inversionAttempts: "dontInvert" });
           if (q?.data) return { value: q.data, format: "qr_code" };
         }
       } catch {}
       return null;
     }
+    /* Bipe curto ao reconhecer (sem arquivo de som). */
+    let audio = null;
+    const beep = (ok = true) => {
+      try {
+        audio ||= new (window.AudioContext || window.webkitAudioContext)();
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = ok ? 1320 : 440; g.gain.value = 0.06;
+        o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + (ok ? 0.08 : 0.18));
+      } catch {}
+    };
     async function handleCode({ value, format }) {
       if (!value || value === lastBarcode) return; lastBarcode = value; setTimeout(() => { if (lastBarcode === value) lastBarcode = ""; }, collect ? 2500 : 4000);
       try { navigator.vibrate?.(40); } catch {}
@@ -275,7 +294,12 @@ const EquipaCamera = (() => {
         paused = true; return pick([d]);
       }
       if (token) {
-        if (!register) { stop(false); return openScannedToken(token); }
+        if (!register) {
+          // Já conhecido localmente: abre a ficha na hora, sem duas idas ao servidor.
+          const local = idx.qr.get(token);
+          stop(false); beep();
+          return local ? openDevice(local.id) : openScannedToken(token);
+        }
         paused = true;
         const d = idx.qr.get(token) || (await supabase.from("equipments").select("id,code,model").eq("qr_token", token).maybeSingle()).data;
         if (d) return existing(d, "Este QR já pertence a um equipamento.");
@@ -295,9 +319,10 @@ const EquipaCamera = (() => {
     const tick = async now => {
       if (stopped) return;
       raf = requestAnimationFrame(tick);
-      if (paused || busy || now - lastScan < 180 || video.readyState < 2) return;
-      lastScan = now;
-      const code = await detectCodes(video);
+      if (paused || busy || now - lastScan < (detector ? 90 : 120) || video.readyState < 2) return;
+      if (tick.running) return; // uma leitura por vez: nada de fila de quadros atrasados
+      lastScan = now; tick.running = true;
+      const code = await detectCodes(video).finally(() => { tick.running = false; });
       if (code && !paused && !stopped) handleCode(code);
     };
 

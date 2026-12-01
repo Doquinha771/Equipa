@@ -349,18 +349,19 @@ async function openBulkEdit(list) {
     finally { setBusy(b, false); }
   });
 }
-/** Exclui vários do inventário. Sem histórico: apaga. Com histórico: sai do inventário ativo e o histórico fica. */
 /**
- * Exclui vários de uma vez (RPC equipa_purge_equipment): quem nunca foi usado é
- * APAGADO de vez; quem tem histórico de retirada/manutenção só sai do catálogo;
- * emprestado ou em manutenção aberta não muda. Tudo validado no servidor.
+ * Exclui vários de uma vez (RPC equipa_purge_equipment, 1.4.0): o equipamento é
+ * APAGADO DE VEZ junto com o histórico dele (retiradas encerradas, manutenções
+ * concluídas, reservas). Emprestado ou em manutenção aberta não muda. Se alguma
+ * trava do banco recusar, aquele equipamento só sai do catálogo e o motivo aparece.
  */
 async function deleteDevices(list, after = () => refreshView()) {
   if (!isAdmin() || !list.length) return;
   const busy = list.filter(d => ["in_use", "maintenance"].includes(d.status));
-  const ok = await confirmAction({ title: `Excluir ${list.length} equipamento${list.length === 1 ? "" : "s"}?`,
-    message: `Nº ${list.slice(0, 15).map(d => d.code).join(", ")}${list.length > 15 ? "…" : ""}. Os que nunca foram retirados nem foram para manutenção são APAGADOS DE VEZ — não dá para desfazer. Os que têm histórico saem do catálogo, para as retiradas antigas continuarem válidas.${busy.length ? ` ${busy.length} estão emprestados ou em manutenção e não mudam.` : ""}`,
-    confirmText: `Excluir ${list.length - busy.length}`, danger: true });
+  const n = list.length - busy.length;
+  const ok = await confirmAction({ title: `Apagar ${n} equipamento${n === 1 ? "" : "s"} de vez?`,
+    message: `Nº ${list.filter(d => !busy.includes(d)).slice(0, 15).map(d => d.code).join(", ")}${n > 15 ? "…" : ""}. O equipamento e todo o histórico dele (retiradas antigas, manutenções concluídas, reservas) serão APAGADOS DE VEZ — não dá para desfazer. Para só esconder, edite e desmarque “Ativo no catálogo”.${busy.length ? ` ${busy.length} estão emprestados ou em manutenção e não mudam.` : ""}`,
+    confirmText: `Apagar ${n}`, danger: true });
   if (!ok) return;
   const ids = list.filter(x => !busy.includes(x)).map(d => d.id);
   if (!ids.length) return notify("Nada para excluir: todos estão emprestados ou em manutenção.", "warning");
@@ -371,7 +372,8 @@ async function deleteDevices(list, after = () => refreshView()) {
     for (const id of ids) { const r = await supabase.rpc("remove_equipment", { p_equipment_id: id }); if (r.error) failed++; else archived++; }
   } else if (res.error) return notify(errText(res.error), "error");
   else { deleted = res.data?.deleted || 0; archived = res.data?.archived || 0; blocked += (res.data?.blocked || []).length; }
-  notify([deleted && `${deleted} apagado(s) de vez`, archived && `${archived} fora do catálogo (tinham histórico)`, (blocked + failed) && `${blocked + failed} não mudou(aram)`].filter(Boolean).join(" · ") || "Nada mudou.", failed ? "warning" : "success");
+  const why = (res.data?.archived_codes || []).map(x => x.reason).filter(Boolean)[0];
+  notify([deleted && `${deleted} apagado(s) de vez`, archived && `${archived} só saiu(íram) do catálogo${why ? ` (o banco recusou: ${why})` : " (banco sem a migration 1.4.0)"}`, (blocked + failed) && `${blocked + failed} não mudou(aram)`].filter(Boolean).join(" · ") || "Nada mudou.", failed || archived ? "warning" : "success");
   invalidateData(); cartMapCache.at = 0; after();
 }
 /** Menu do botão direito para os equipamentos marcados (tela Equipamentos). */
@@ -402,10 +404,13 @@ function openMaintenanceForm(e, parent) {
   });
 }
 async function openQr(token, title, subtitle = "") {
-  try { await ensureQRCodeLib(); } catch (error) { return notify(error.message, "error"); }
-  const m = openSheet({ size: "sm", title: esc(title), subtitle: esc(subtitle), body: `<div class="qr-box"><div id="qr-code"></div><small>${esc(qrUrl(token))}</small></div>`,
-    foot: `<button class="btn" type="button" id="qr-copy">Copiar link</button><button class="btn btn-primary" type="button" id="qr-print">Imprimir</button>` });
-  new window.QRCode(qs("#qr-code", m), { text: qrUrl(token), width: 220, height: 220, correctLevel: window.QRCode.CorrectLevel.M });
+  // A imagem já traz o prefixo e o número embaixo do QR (igual à etiqueta impressa).
+  const item = { code: String(title).replace(/^Nº\s*/, ""), model: subtitle, qr_token: token };
+  let src;
+  try { src = await EquipaLabels.qrLabelDataURL(item); } catch (error) { return notify(errText(error), "error"); }
+  const m = openSheet({ size: "sm", title: esc(title), subtitle: esc(subtitle), body: `<div class="qr-box"><img class="qr-img" src="${src}" alt="QR de ${esc(title)}" width="240"><small>${esc(qrUrl(token))}</small></div>`,
+    foot: `<button class="btn" type="button" id="qr-copy">Copiar link</button><button class="btn" type="button" id="qr-png">${icon("download", 17)}<span>PNG</span></button><button class="btn btn-primary" type="button" id="qr-print">Imprimir</button>` });
   qs("#qr-copy", m).addEventListener("click", async () => { try { await navigator.clipboard.writeText(qrUrl(token)); notify("Link copiado.", "success"); } catch { notify("Não foi possível copiar.", "warning"); } });
-  qs("#qr-print", m).addEventListener("click", () => EquipaLabels.printOne({ code: String(title).replace(/^Nº\s*/, ""), model: subtitle, qr_token: token }));
+  qs("#qr-png", m).addEventListener("click", () => EquipaLabels.downloadPng(item));
+  qs("#qr-print", m).addEventListener("click", () => EquipaLabels.printOne(item));
 }

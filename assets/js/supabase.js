@@ -53,6 +53,55 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = NETWORK_TIMEOUT_M
   }
 }
 
+/* ===================== 1.4.0: fila de acesso =====================
+ * Com muita gente usando ao mesmo tempo (ex.: uma sala inteira entrando, todos
+ * no mesmo IP da escola), o Supabase responde 429 (limite de requisições), 503
+ * ou "too many connections". Antes isso virava erro na tela. Agora:
+ *  - cada navegador faz no máximo MAX_PARALLEL requisições ao mesmo tempo (as
+ *    outras esperam a vez, em ordem);
+ *  - 429/503/limite de conexões: a requisição NÃO foi executada pelo servidor,
+ *    então espera (Retry-After ou espera crescente com sorteio) e tenta de novo;
+ *  - 502/504 só são repetidos em leituras (GET), porque uma gravação pode ter
+ *    sido concluída antes da queda;
+ *  - quem está esperando vê o aviso "você está na fila". */
+const MAX_PARALLEL = 6, MAX_RETRIES = 7;
+let gateActive = 0, gateRetrying = 0, gateNextAt = 0;
+const gateWaiting = [];
+const gateListeners = new Set();
+function emitGate() {
+  const info = { waiting: gateWaiting.length, retrying: gateRetrying, nextAt: gateNextAt };
+  for (const fn of gateListeners) { try { fn(info); } catch {} }
+}
+function gateAcquire() {
+  if (gateActive < MAX_PARALLEL) { gateActive++; return Promise.resolve(); }
+  return new Promise(resolve => { gateWaiting.push(resolve); emitGate(); });
+}
+function gateRelease() {
+  const next = gateWaiting.shift();
+  if (next) next(); else gateActive = Math.max(0, gateActive - 1);
+  emitGate();
+}
+const BUSY_TEXT = /53300|53400|57P03|too many (connections|clients)|remaining connection slots|over_request_rate_limit|rate limit/i;
+async function queuedFetch(url, options = {}, timeoutMs = NETWORK_TIMEOUT_MS, { safe = false } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    await gateAcquire();
+    let response;
+    try { response = await fetchWithTimeout(url, options, timeoutMs); }
+    finally { gateRelease(); }
+    let busy = response.status === 429 || response.status === 503 || (safe && [502, 504, 520, 522, 524].includes(response.status));
+    if (!busy && response.status >= 500) {
+      const text = await response.clone().text().catch(() => "");
+      busy = BUSY_TEXT.test(text);
+    }
+    if (!busy || attempt >= MAX_RETRIES) return response;
+    const after = Number(response.headers.get("retry-after"));
+    const wait = Number.isFinite(after) && after > 0 ? Math.min(30, after) * 1000 : Math.min(15000, 600 * 2 ** attempt) * (0.6 + Math.random() * 0.8);
+    gateRetrying++; gateNextAt = Math.max(gateNextAt, Date.now() + wait); emitGate();
+    await new Promise(r => setTimeout(r, wait));
+    gateRetrying--; if (!gateRetrying) gateNextAt = 0; emitGate();
+  }
+}
+
 function safeJsonParse(value) {
   if (!value) return null;
   try { return JSON.parse(value); } catch { return null; }
@@ -158,7 +207,7 @@ function authHeaders(session = readStoredSession()) {
 }
 
 async function authFetch(path, { method = "POST", body, session, headers = {} } = {}) {
-  const response = await fetchWithTimeout(`${API_URL}/auth/v1${path}`, {
+  const response = await queuedFetch(`${API_URL}/auth/v1${path}`, {
     method,
     headers: {
       apikey: API_KEY,
@@ -319,12 +368,12 @@ class QueryBuilder {
       const query = params.toString();
       if (query) url += `?${query}`;
 
-      const response = await fetchWithTimeout(url, {
+      const response = await queuedFetch(url, {
         method: this.method,
         headers,
         body: this.body === undefined ? undefined : JSON.stringify(this.body),
         cache: "no-store"
-      });
+      }, NETWORK_TIMEOUT_MS, { safe: this.method === "GET" || this.method === "HEAD" });
       const payload = this.method === "HEAD" ? null : await parseResponse(response);
       let count = null;
       const contentRange = response.headers.get("content-range");
@@ -365,6 +414,9 @@ function formatFilterValue(value) {
 
 class EquipaSupabaseClient {
   from(table) { return new QueryBuilder(this, table); }
+
+  /** Avisa a tela quando há requisições esperando a vez (fila de acesso). */
+  onQueue(callback) { gateListeners.add(callback); return () => gateListeners.delete(callback); }
 
   // Verificação silenciosa da disponibilidade do servidor, sem sessão e sem
   // consultar qualquer tabela protegida. Só o frontend decide exibir erro.
@@ -454,7 +506,7 @@ class EquipaSupabaseClient {
 
   async rpc(name, params = {}) {
     try {
-      const response = await fetchWithTimeout(`${API_URL}/rest/v1/rpc/${encodeURIComponent(name)}`, {
+      const response = await queuedFetch(`${API_URL}/rest/v1/rpc/${encodeURIComponent(name)}`, {
         method: "POST",
         headers: { ...authHeaders(), "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(params || {}),
@@ -584,7 +636,7 @@ class EquipaSupabaseClient {
       try {
         const session = readStoredSession();
         if (!session?.access_token) return { data: null, error: new Error("Sessão necessária.") };
-        const response = await fetchWithTimeout(`${API_URL}/functions/v1/${encodeURIComponent(name)}`, {
+        const response = await queuedFetch(`${API_URL}/functions/v1/${encodeURIComponent(name)}`, {
           method: "POST",
           headers: {
             ...authHeaders(session),
