@@ -31,22 +31,25 @@ const app = qs("#app");
 })();
 
 /* ===================== Tema ===================== */
-const THEME_KEY = "equipa-visual-theme";
-try {
-  const stored = localStorage.getItem(THEME_KEY);
-  document.documentElement.dataset.theme = stored ? (stored === "dark" ? "dark" : "light") : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-} catch { document.documentElement.dataset.theme = "light"; }
+/* 1.4.0: escuro é o padrão para todos. O claro só vale para quem escolher no botão.
+ * Chave nova de propósito: a antiga era gravada sozinha a cada abertura do painel,
+ * então quase todo mundo tinha "light" salvo sem ter escolhido. */
+const THEME_KEY = "equipa-tema";
+try { localStorage.removeItem("equipa-visual-theme"); } catch {}
+try { document.documentElement.dataset.theme = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; }
+catch { document.documentElement.dataset.theme = "dark"; }
 const isDark = () => document.documentElement.dataset.theme === "dark";
-function setTheme(theme) {
+/** Aplica o tema e atualiza os botões. Só grava a escolha quando `persist` (clique do usuário). */
+function setTheme(theme, persist = false) {
   const dark = theme === "dark";
   document.documentElement.classList.add("theme-anim");
   clearTimeout(setTheme.t); setTheme.t = setTimeout(() => document.documentElement.classList.remove("theme-anim"), 400);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  qsa('meta[name="theme-color"]').forEach(m => m.setAttribute("content", dark ? "#0e1116" : "#f6f7f9"));
+  qsa('meta[name="theme-color"]').forEach(m => m.setAttribute("content", dark ? "#0b0e13" : "#f3f5f9"));
   qsa("[data-theme-toggle]").forEach(b => { b.innerHTML = `${icon(dark ? "sun" : "moon", 19)}${b.dataset.themeToggle === "label" ? `<span>${dark ? "Modo claro" : "Modo escuro"}</span>` : ""}`; b.setAttribute("aria-label", dark ? "Ativar modo claro" : "Ativar modo escuro"); });
-  try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch {}
+  if (persist) try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch {}
 }
-const toggleTheme = () => setTheme(isDark() ? "light" : "dark");
+const toggleTheme = () => setTheme(isDark() ? "light" : "dark", true);
 
 /* ===================== Estado ===================== */
 const state = {
