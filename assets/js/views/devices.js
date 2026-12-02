@@ -46,7 +46,12 @@ async function renderDevices(gen) {
   let cartOf = new Map();
   try { cartOf = (await loadCartMap()).byCode; } catch {}
   if (!alive(gen)) return;
-  devicesView = { rows, lateIds, cartOf };
+  // Pendências do cadastro (só a administração vê; precisa dos documentos).
+  let docs = new Map();
+  if (admin) try { docs = new Map((await EquipaDocs.equipmentDocs()).map(x => [String(x.equipment_id), x])); } catch {}
+  if (!alive(gen)) return;
+  const pend = new Map(admin ? rows.map(d => [String(d.id), EquipaPending.list("equipment", d, docs.get(String(d.id))).filter(x => !EquipaDocs.missing || !["invoice", "warranty"].includes(x.key))]) : []);
+  devicesView = { rows, lateIds, cartOf, pend };
   // Clique fora dos cartões (e fora da barra de ações) desmarca e sai do modo de seleção.
   const resultsHost = qs("#dev-results");
   clearOnOutsideClick({ keep: "[data-dev], #selbar, #dev-select, [data-group-all], .group-toggle", alive: () => resultsHost.isConnected, hasSelection: () => s.selecting && s.selected.size > 0,
@@ -73,14 +78,21 @@ async function renderDevices(gen) {
   } });
   paintDevices();
 }
-let devicesView = { rows: [], lateIds: new Set(), cartOf: new Map() };
+let devicesView = { rows: [], lateIds: new Set(), cartOf: new Map(), pend: new Map() };
 /** Pendências que atrapalham quem organiza: cada uma vira um filtro com contagem. */
+/* 1.4.0: pendências seguem as mesmas regras da ficha (e respeitam "N/A"). */
+const pendOf = d => devicesView.pend.get(String(d.id)) || [];
+const missingKey = key => d => pendOf(d).some(x => x.key === key);
 const DEVICE_TODO = [
-  ["no_cart", "Sem carrinho", d => !devicesView.cartOf.has(norm(d.code))],
-  ["no_place", "Sem local", d => !clean(d.location_text)],
-  ["no_type", "Sem tipo", d => !d.school_group],
-  ["no_os", "Sem plataforma", d => !clean(d.operating_system)],
-  ["no_serial", "Sem série", d => !clean(d.serial_number)]
+  ["pending", "Pendentes", d => pendOf(d).length > 0],
+  ["no_place", "Sem local", missingKey("location_text")],
+  ["no_type", "Sem tipo", missingKey("school_group")],
+  ["no_os", "Sem plataforma", missingKey("operating_system")],
+  ["no_serial", "Sem série", missingKey("serial_number")],
+  ["no_asset", "Sem patrimônio", missingKey("asset_tag")],
+  ["no_nf", "Sem nota fiscal", missingKey("invoice")],
+  ["no_warranty", "Sem garantia", missingKey("warranty")],
+  ["no_cart", "Sem carrinho", d => !devicesView.cartOf.has(norm(d.code))]
 ];
 function deviceState(d) { return d.status === "in_use" && devicesView.lateIds.has(String(d.id)) ? "overdue" : d.status; }
 function paintDevices() {
@@ -91,6 +103,7 @@ function paintDevices() {
   qs("#dev-chips").innerHTML = DEVICE_STATUS.map(([v, l]) => `<button type="button" class="chip ${s.status === v ? "on" : ""} ${v ? `chip-${v}` : ""}" data-st="${v}">${l}<b>${counts[v] || 0}</b></button>`).join("");
   qsa("[data-st]").forEach(b => b.addEventListener("click", () => { s.status = b.dataset.st; paintDevices(); }));
   const todo = DEVICE_TODO.find(t => t[0] === s.todo);
+  qs("#dev-todo").hidden = !isAdmin();
   qs("#dev-todo").innerHTML = `<span class="chips-label">Organizar:</span>${DEVICE_TODO.map(([k, l, fn]) => { const n = searched.filter(fn).length; return n ? `<button type="button" class="chip chip-todo ${s.todo === k ? "on" : ""}" data-todo="${k}">${l}<b>${n}</b></button>` : ""; }).join("") || `<span class="chips-label ok">${icon("check", 14)} cadastro completo</span>`}`;
   qsa("[data-todo]").forEach(b => b.addEventListener("click", () => { s.todo = s.todo === b.dataset.todo ? "" : b.dataset.todo; paintDevices(); }));
   const rows = (s.status ? searched.filter(d => d.status === s.status) : searched).filter(d => !todo || todo[2](d));
@@ -105,7 +118,7 @@ function paintDevices() {
   if (!rows.length) { host.innerHTML = emptyState("Nada encontrado.", "Tente outro número, modelo ou local.", "search"); return; }
   const sel = s.selected;
   if (s.layout === "list") {
-    host.innerHTML = `<div class="card list-card"><div class="rows">${rows.map(d => `<button type="button" class="row dev-row ${sel.has(d.id) ? "picked" : ""}" data-dev="${esc(d.id)}">${s.selecting ? `<span class="tick">${icon("check", 14)}</span>` : `<span class="row-ic s-${esc(deviceState(d))}">${groupIcon(d.school_group, 18)}</span>`}<span class="row-main"><b>Nº ${esc(d.code)}</b><small>${esc([d.model, d.location_text].filter(Boolean).join(" · ") || schoolGroupLabel(d.school_group))}</small></span>${pill(deviceState(d))}${icon("chevron", 16)}</button>`).join("")}</div></div>`;
+    host.innerHTML = `<div class="card list-card"><div class="rows">${rows.map(d => `<button type="button" class="row dev-row ${sel.has(d.id) ? "picked" : ""}" data-dev="${esc(d.id)}">${s.selecting ? `<span class="tick">${icon("check", 14)}</span>` : `<span class="row-ic s-${esc(deviceState(d))}">${groupIcon(d.school_group, 18)}</span>`}<span class="row-main"><b>Nº ${esc(d.code)} ${EquipaPending.badge(pendOf(d), true)}</b><small>${esc([d.model, d.location_text].filter(Boolean).join(" · ") || schoolGroupLabel(d.school_group))}</small></span>${pill(deviceState(d))}${icon("chevron", 16)}</button>`).join("")}</div></div>`;
   } else {
     host.innerHTML = groupDevices(rows).map(g => {
       const free = g.items.filter(d => d.status === "available").length;
@@ -113,7 +126,7 @@ function paintDevices() {
       return `<section class="group ${collapsed ? "collapsed" : ""}" data-group="${esc(g.model)}">
         <header class="group-head"><button type="button" class="group-toggle" data-toggle-group aria-expanded="${!collapsed}">${icon("down", 18)}<span class="group-ic">${groupIcon(g.items[0]?.school_group, 20)}</span><span><b>${esc(g.model)}</b><small>${free} de ${g.items.length} disponíve${free === 1 ? "l" : "is"}${g.items[0]?.school_group ? ` · ${esc(schoolGroupLabel(g.items[0].school_group))}` : ""}</small></span></button>
           <div class="group-actions">${s.selecting ? `<button type="button" class="btn btn-sm" data-group-all>Marcar todos</button>` : isAdmin() ? `<button type="button" class="btn btn-sm btn-ghost" data-group-edit>${icon("edit", 16)}<span>Editar grupo</span></button>` : ""}</div></header>
-        <div class="tiles" style="${tileWidth(g.items)}">${g.items.map(d => `<button type="button" class="tile s-${esc(deviceState(d))} ${sel.has(d.id) ? "picked" : ""}" data-dev="${esc(d.id)}" title="Nº ${esc(d.code)} · ${esc(statusLabel(deviceState(d)))}${d.location_text ? ` · ${esc(d.location_text)}` : ""}"><span class="tile-num">${esc(d.code)}</span><span class="tile-st">${esc(statusLabel(deviceState(d)))}</span>${s.selecting ? `<span class="tick">${icon("check", 12)}</span>` : ""}</button>`).join("")}</div>
+        <div class="tiles" style="${tileWidth(g.items)}">${g.items.map(d => `<button type="button" class="tile s-${esc(deviceState(d))} ${sel.has(d.id) ? "picked" : ""}" data-dev="${esc(d.id)}" title="Nº ${esc(d.code)} · ${esc(statusLabel(deviceState(d)))}${d.location_text ? ` · ${esc(d.location_text)}` : ""}"><span class="tile-num">${esc(d.code)}</span><span class="tile-st">${esc(statusLabel(deviceState(d)))}</span>${pendOf(d).length ? `<i class="pend-dot" title="Pendente: ${esc(pendOf(d).map(x => x.label).join(", "))}"></i>` : ""}${s.selecting ? `<span class="tick">${icon("check", 12)}</span>` : ""}</button>`).join("")}</div>
       </section>`;
     }).join("") + `<div class="legend"><span class="lg s-available">Disponível</span><span class="lg s-in_use">Em uso</span><span class="lg s-overdue">Atrasado</span><span class="lg s-maintenance">Manutenção</span><span class="lg s-unavailable">Indisponível</span></div>`;
   }
@@ -210,6 +223,7 @@ function paintDeviceSheet(m, e, holder) {
     title: `<span class="dev-title"><span class="dev-num">Nº ${esc(e.code)}</span></span>`, subtitle: esc(e.model || ""),
     body: `<div class="dev-status s-${esc(st)}">${groupIcon(e.school_group, 22)}<div><b>${esc(statusLabel(st))}</b><small>${holder ? `Com ${esc(holder.custodian_name || holder.responsible_name || "não identificado")} · ${esc([holder.class_name, holder.destination].filter(Boolean).join(" · "))}${holder.due_at ? ` · ${esc(relativeDue(holder.due_at))}` : ""}` : e.is_active === false ? "Fora do catálogo — histórico preservado" : e.status === "available" ? "Pronto para retirar" : e.status === "maintenance" ? "Aguardando conserto" : ""}</small></div></div>
       ${primary}
+      ${admin && e.is_active !== false ? (pend => pend.length ? `<div class="callout callout-pending">${icon("warn", 18)}<span><b>Cadastro pendente:</b> ${esc(pend.map(x => x.label.toLowerCase()).join(", "))}. Complete ou marque N/A no que não existir.</span><button class="btn btn-sm" type="button" data-act="complete">Completar</button></div>` : "")(EquipaPending.list("equipment", e, e.doc)) : ""}
       ${holder?.id ? `<button class="link" type="button" data-act="withdrawal">Ver a retirada completa</button>` : ""}
       <dl class="info">${info.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${admin && e.doc?.warranty_until ? `<div><dt>Garantia</dt><dd>${warrantyPill(e.doc.warranty_until)}</dd></div>` : ""}</dl>`,
     foot: `<button class="btn" type="button" data-act="qr">${icon("qr", 18)}<span>QR</span></button>${admin ? `${["available", "unavailable"].includes(e.status) && e.is_active ? `<button class="btn" type="button" data-act="maint">${icon("tool", 18)}<span>Manutenção</span></button>` : ""}<button class="btn btn-ghost danger" type="button" data-act="delete" aria-label="Apagar">${icon("trash", 18)}</button><button class="btn btn-primary" type="button" data-act="edit">${icon("edit", 18)}<span>Editar</span></button>` : ""}`
@@ -232,6 +246,7 @@ function paintDeviceSheet(m, e, holder) {
   on("maint", () => openMaintenanceForm(e, m));
   on("delete", () => { m.close(); deleteDevice(e); });
   on("edit", () => openDeviceEdit(e, m, holder));
+  on("complete", () => openDeviceEdit(e, m, holder));
 }
 async function openDeviceEdit(e, m, holder) {
   const models = await knownModels();
@@ -257,6 +272,7 @@ async function openDeviceEdit(e, m, holder) {
     foot: `<button class="btn" type="button" id="edit-cancel">Cancelar</button><button class="btn btn-primary" type="submit" form="edit-form">Salvar</button>` });
   const form = qs("#edit-form", m);
   EquipaDocs.fillDatalist(m);
+  if (isAdmin() && !EquipaDocs.missing) EquipaPending.attachNa(form, "equipment", e.doc?.na);
   // Trocar o modelo oferece os dados herdados do novo modelo (sem apagar o que já foi digitado).
   form.elements.model.addEventListener("change", async () => {
     if (norm(form.elements.model.value) === norm(e.model)) { qs("#edit-inherit", m).textContent = ""; return; }
@@ -282,9 +298,11 @@ async function openDeviceEdit(e, m, holder) {
     if (!payload.code || !payload.model) return form.reportValidity();
     setBusy(b, true, "Salvando…");
     const { error } = await supabase.from("equipments").update(payload).eq("id", e.id);
+    let changedDocs = null;
     if (!error) {
-      const docs = EquipaDocs.read(form);
-      const changed = (docs.invoice_number || null) !== (e.doc?.invoice_number || null) || (docs.warranty_until || null) !== (e.doc?.warranty_until || null);
+      const docs = { ...EquipaDocs.read(form), na: EquipaPending.readNa(form) };
+      changedDocs = docs;
+      const changed = (docs.invoice_number || null) !== (e.doc?.invoice_number || null) || (docs.warranty_until || null) !== (e.doc?.warranty_until || null) || docs.na.join() !== (e.doc?.na || []).join();
       if (changed) try { await EquipaDocs.saveEquipment([e.id], docs); } catch (de) { notify(de.message && !de.code ? de.message : errText(de), "warning"); }
     }
     setBusy(b, false);
@@ -292,6 +310,9 @@ async function openDeviceEdit(e, m, holder) {
     notify(`Nº ${payload.code} atualizado.`, "success"); invalidateData();
     const fresh = await getDevice(e.id).catch(() => ({ ...e, ...payload }));
     fresh.doc = await EquipaDocs.equipmentDoc(e.id).catch(() => e.doc);
+    // Aviso calculado com o que acabou de ser salvo (não depende do servidor devolver na hora).
+    const savedDoc = { ...(e.doc || {}), ...(changedDocs || {}) };
+    EquipaPending.warnSaved(EquipaPending.list("equipment", { ...e, ...payload }, savedDoc), `Nº ${payload.code}`);
     paintDeviceSheet(m, fresh, holder);
     if (state.view === "devices") renderDevices(viewGen);
   });

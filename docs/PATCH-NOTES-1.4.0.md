@@ -65,6 +65,27 @@
 - Na nota, os equipamentos são vinculados por intervalo (`1-30, PD-01-PD-12`), e a
   garantia da nota pode ser aplicada a todos de uma vez.
 
+## Pendências e "N/A"
+- Ao cadastrar ou editar um **PC**, **carrinho** ou **nota fiscal**, se faltar
+  informação o site **avisa e deixa salvar**. O item fica marcado em **laranja**
+  ("Pendente: série, nota fiscal…") até alguém completar.
+- O que conta como pendência:
+  - **PC:** local, tipo, plataforma, nº de série, patrimônio, nota fiscal e garantia;
+  - **Carrinho:** local, vagas, nº de série, nota fiscal e garantia;
+  - **Nota fiscal:** emitente, CNPJ, emissão, valor, garantia e chave de acesso.
+- **N/A (não se aplica):** botão ao lado dos campos que podem não existir de verdade
+  (ex.: PC doado sem nota, tablet sem patrimônio). Marcado, deixa de ser pendência.
+- Onde aparece: bolinha laranja nos cartões de Equipamentos e filtro **Pendentes**
+  (mais "Sem patrimônio", "Sem nota fiscal", "Sem garantia"); aviso com o botão
+  **Completar** na ficha do PC; selo nos carrinhos e na página do carrinho; selo e
+  filtro **Pendentes** em Notas fiscais; aviso no fim do cadastro de PCs e de notas.
+- Só a administração vê as pendências (é dado de cadastro).
+
+## Cores e tema
+- O **claro** voltou a ser o padrão; o escuro continua no botão de tema (fica salvo).
+- As duas paletas foram medidas: todos os textos passam do mínimo de leitura (4,5:1;
+  o texto principal passa de 7:1) e as bordas de cartões e campos ficaram visíveis.
+
 ## Permissões
 - Cadastrar, editar dados de cadastro e apagar equipamentos e carrinhos é **só da
   administração**, conferido também no banco. Professores e alunos continuam

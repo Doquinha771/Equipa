@@ -87,6 +87,9 @@ Situação em 01/12/2026:
   não muda número nem tira do carrinho, não cria nem vê notas; campos livres (os que
   retirada e devolução usam) continuam liberados; administração edita e cria normalmente.
   `is_active` ficou fora da trava porque retirada e devolução regravam `is_active = true`.
+- `20261201020000_equipa_1_4_0_pendencias.sql` aplicada pelo conector em 01/12/2026:
+  coluna `na` (campos marcados como "não se aplica") em `equipa_equipment_docs`,
+  `equipa_cart_docs` e `equipa_invoices`, com lista fechada de nomes de campo.
 - Ainda manual no painel: desligar **Confirm email** e ajustar **Rate Limits** (passos 3 e 4).
 
 Ordem para instalar em outro banco:

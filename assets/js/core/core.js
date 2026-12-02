@@ -31,13 +31,12 @@ const app = qs("#app");
 })();
 
 /* ===================== Tema ===================== */
-/* 1.4.0: escuro é o padrão para todos. O claro só vale para quem escolher no botão.
- * Chave nova de propósito: a antiga era gravada sozinha a cada abertura do painel,
- * então quase todo mundo tinha "light" salvo sem ter escolhido. */
+/* 1.4.0: claro é o padrão. O escuro vale para quem escolher no botão (fica salvo).
+ * A chave antiga era gravada sozinha a cada abertura do painel; por isso foi trocada. */
 const THEME_KEY = "equipa-tema";
 try { localStorage.removeItem("equipa-visual-theme"); } catch {}
-try { document.documentElement.dataset.theme = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; }
-catch { document.documentElement.dataset.theme = "dark"; }
+try { document.documentElement.dataset.theme = localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; }
+catch { document.documentElement.dataset.theme = "light"; }
 const isDark = () => document.documentElement.dataset.theme === "dark";
 /** Aplica o tema e atualiza os botões. Só grava a escolha quando `persist` (clique do usuário). */
 function setTheme(theme, persist = false) {
@@ -45,7 +44,7 @@ function setTheme(theme, persist = false) {
   document.documentElement.classList.add("theme-anim");
   clearTimeout(setTheme.t); setTheme.t = setTimeout(() => document.documentElement.classList.remove("theme-anim"), 400);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  qsa('meta[name="theme-color"]').forEach(m => m.setAttribute("content", dark ? "#0b0e13" : "#f3f5f9"));
+  qsa('meta[name="theme-color"]').forEach(m => m.setAttribute("content", dark ? "#0b0e13" : "#eef1f6"));
   qsa("[data-theme-toggle]").forEach(b => { b.innerHTML = `${icon(dark ? "sun" : "moon", 19)}${b.dataset.themeToggle === "label" ? `<span>${dark ? "Modo claro" : "Modo escuro"}</span>` : ""}`; b.setAttribute("aria-label", dark ? "Ativar modo claro" : "Ativar modo escuro"); });
   if (persist) try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch {}
 }

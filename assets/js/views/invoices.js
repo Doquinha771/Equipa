@@ -55,10 +55,10 @@ const EquipaDocs = (() => {
   const isMissing = e => /PGRST205|42P01|PGRST202|does not exist|schema cache/i.test(`${e?.code} ${e?.message}`);
   const guard = ({ data, error }) => { if (error) { if (isMissing(error)) { missing = true; return null; } throw error; } return data; };
   async function invoices() { return guard(await supabase.from("equipa_invoices").select("*").order("issue_date", { ascending: false }).limit(2000)) || []; }
-  async function equipmentDocs() { return guard(await supabase.from("equipa_equipment_docs").select("equipment_id,invoice_id,invoice_number,warranty_until").limit(10000)) || []; }
-  async function cartDocs() { return guard(await supabase.from("equipa_cart_docs").select("cart_id,invoice_id,invoice_number,serial_number,warranty_until").limit(1000)) || []; }
-  async function equipmentDoc(id) { if (!isAdmin() || missing) return null; return guard(await supabase.from("equipa_equipment_docs").select("invoice_id,invoice_number,warranty_until").eq("equipment_id", id).maybeSingle()); }
-  async function cartDoc(id) { if (!isAdmin() || missing || id == null) return null; return guard(await supabase.from("equipa_cart_docs").select("invoice_id,invoice_number,serial_number,warranty_until").eq("cart_id", Number(id)).maybeSingle()); }
+  async function equipmentDocs() { return guard(await supabase.from("equipa_equipment_docs").select("equipment_id,invoice_id,invoice_number,warranty_until,na").limit(10000)) || []; }
+  async function cartDocs() { return guard(await supabase.from("equipa_cart_docs").select("cart_id,invoice_id,invoice_number,serial_number,warranty_until,na").limit(1000)) || []; }
+  async function equipmentDoc(id) { if (!isAdmin() || missing) return null; return guard(await supabase.from("equipa_equipment_docs").select("invoice_id,invoice_number,warranty_until,na").eq("equipment_id", id).maybeSingle()); }
+  async function cartDoc(id) { if (!isAdmin() || missing || id == null) return null; return guard(await supabase.from("equipa_cart_docs").select("invoice_id,invoice_number,serial_number,warranty_until,na").eq("cart_id", Number(id)).maybeSingle()); }
   /** Liga o número digitado a uma nota já cadastrada (se houver). */
   async function invoiceIdFor(number) {
     if (!clean(number)) return null;
@@ -71,9 +71,9 @@ const EquipaDocs = (() => {
     if ("invoice_number" in patch && !("invoice_id" in patch)) patch.invoice_id = await invoiceIdFor(patch.invoice_number);
     // Mescla com o que já existe para não apagar o campo que não foi preenchido.
     const current = new Map();
-    for (let i = 0; i < ids.length; i += 200) (guard(await supabase.from("equipa_equipment_docs").select("equipment_id,invoice_id,invoice_number,warranty_until").in("equipment_id", ids.slice(i, i + 200))) || []).forEach(r => current.set(String(r.equipment_id), r));
+    for (let i = 0; i < ids.length; i += 200) (guard(await supabase.from("equipa_equipment_docs").select("equipment_id,invoice_id,invoice_number,warranty_until,na").in("equipment_id", ids.slice(i, i + 200))) || []).forEach(r => current.set(String(r.equipment_id), r));
     if (missing) throw new Error("Falta aplicar a migration de notas fiscais no Supabase (supabase/README.md, seção 1.4.0).");
-    const rows = ids.map(id => ({ invoice_id: null, invoice_number: null, warranty_until: null, ...(current.get(String(id)) || {}), ...patch, equipment_id: id }));
+    const rows = ids.map(id => ({ invoice_id: null, invoice_number: null, warranty_until: null, na: [], ...(current.get(String(id)) || {}), ...patch, equipment_id: id }));
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await supabase.from("equipa_equipment_docs").upsert(rows.slice(i, i + 200), { onConflict: "equipment_id" });
       if (error) throw error;
@@ -100,13 +100,66 @@ const EquipaDocs = (() => {
   }
   /** Lê os campos; `onlyFilled` para edição em grupo (vazio = não muda). */
   function read(form, { onlyFilled = false } = {}) {
-    const out = {}, nf = clean(form.elements.doc_invoice?.value), w = clean(form.elements.doc_warranty?.value);
+    const val = el => el && !el.disabled ? clean(el.value) : "";
+    const out = {}, nf = val(form.elements.doc_invoice), w = val(form.elements.doc_warranty);
     if (!onlyFilled || nf) out.invoice_number = nf || null;
     if (!onlyFilled || w) out.warranty_until = w || null;
-    if (form.elements.doc_serial && (!onlyFilled || clean(form.elements.doc_serial.value))) out.serial_number = clean(form.elements.doc_serial.value) || null;
+    if (form.elements.doc_serial && (!onlyFilled || val(form.elements.doc_serial))) out.serial_number = val(form.elements.doc_serial) || null;
     return out;
   }
   return { invoices, equipmentDocs, cartDocs, equipmentDoc, cartDoc, saveEquipment, saveCart, fields, fillDatalist, read, isMissing, get missing() { return missing; } };
+})();
+
+/* ===================== Pendências e "N/A" (1.4.0) =====================
+ * Falta informação? O site AVISA e deixa salvar; o item fica marcado em laranja
+ * ("Pendente: série, nota fiscal…") até alguém completar. Campos que podem não
+ * existir de verdade aceitam "N/A" (não se aplica) — aí deixam de ser pendência.
+ * As marcações N/A ficam na coluna `na` das tabelas de documentos. */
+const EquipaPending = (() => {
+  // [campo, rótulo, aceita N/A, nomes possíveis do campo nos formulários]
+  const RULES = {
+    equipment: [["location_text", "Local", false], ["school_group", "Tipo", false], ["operating_system", "Plataforma", true, ["operating_system"]], ["serial_number", "Nº de série", true, ["serial_number"]], ["asset_tag", "Patrimônio", true, ["asset_tag"]], ["invoice", "Nota fiscal", true, ["doc_invoice"]], ["warranty", "Garantia", true, ["doc_warranty"]]],
+    cart: [["location_text", "Local", false], ["capacity", "Vagas", true, ["capacity"]], ["serial_number", "Nº de série", true, ["doc_serial"]], ["invoice", "Nota fiscal", true, ["doc_invoice"]], ["warranty", "Garantia", true, ["doc_warranty"]]],
+    invoice: [["issuer_name", "Emitente", false], ["issuer_cnpj", "CNPJ", true, ["issuer_cnpj"]], ["issue_date", "Emissão", false], ["total_value", "Valor", true, ["total_value"]], ["warranty", "Garantia", true, ["warranty_until"]], ["access_key", "Chave de acesso", true, ["access_key"]]]
+  };
+  const has = v => v != null && String(v).trim() !== "" && String(v).trim() !== "—";
+  function value(kind, k, rec = {}, doc = null) {
+    if (k === "invoice") return doc?.invoice_number || doc?.invoice_id;
+    if (k === "warranty") return kind === "invoice" ? rec.warranty_until : doc?.warranty_until;
+    if (kind === "cart" && k === "serial_number") return doc?.serial_number;
+    if (kind === "cart" && k === "location_text") return rec.location_text;
+    return rec[k];
+  }
+  /** Lista do que falta (ignora o que está marcado como N/A). */
+  function list(kind, rec, doc = null) {
+    const na = new Set((kind === "invoice" ? rec?.na : doc?.na) || []);
+    return RULES[kind].filter(([k]) => !na.has(k) && !has(value(kind, k, rec || {}, doc))).map(([key, label]) => ({ key, label }));
+  }
+  const isNa = (kind, key, rec, doc) => ((kind === "invoice" ? rec?.na : doc?.na) || []).includes(key);
+  /** Selo laranja. short = "2 pendentes"; senão "Pendente: série, nota fiscal". */
+  const badge = (items, short = false) => !items?.length ? "" : `<span class="pill pill-pending" title="Pendente: ${esc(items.map(i => i.label).join(", "))}">${short ? `${items.length} pendente${items.length > 1 ? "s" : ""}` : `Pendente: ${esc(items.slice(0, 3).map(i => i.label.toLowerCase()).join(", "))}${items.length > 3 ? "…" : ""}`}</span>`;
+  /** Coloca o botão "N/A" ao lado dos campos que aceitam e liga/desliga o campo. */
+  function attachNa(form, kind, naList = []) {
+    const na = new Set(naList || []);
+    for (const [key, , allow, names = []] of RULES[kind]) {
+      if (!allow) continue;
+      const input = names.map(n => form.elements[n]).find(Boolean); if (!input || input.dataset.naBound) continue;
+      input.dataset.naBound = "1";
+      const holder = input.closest("label.field, fieldset.field, .field"); const title = holder?.querySelector(":scope > span, :scope > legend"); if (!title) continue;
+      title.insertAdjacentHTML("beforeend", `<label class="na-toggle" title="Marque se essa informação não existe para este item"><input type="checkbox" data-na="${key}" ${na.has(key) ? "checked" : ""}><span>N/A</span></label>`);
+      const box = title.querySelector(`[data-na="${key}"]`);
+      const apply = () => { input.disabled = box.checked; input.placeholder = box.checked ? "Não se aplica" : (input.dataset.ph ??= input.placeholder || ""); holder.classList.toggle("is-na", box.checked); };
+      input.dataset.ph = input.placeholder || "";
+      box.addEventListener("change", apply); apply();
+    }
+  }
+  const readNa = form => qsa("[data-na]", form).filter(i => i.checked).map(i => i.dataset.na);
+  /** Depois de salvar: avisa o que ficou pendente (não bloqueia nada). */
+  function warnSaved(items, what) {
+    if (!items?.length) return;
+    notify(`${what} salvo, mas com ${items.length} pendência${items.length > 1 ? "s" : ""}: ${items.map(i => i.label.toLowerCase()).join(", ")}. Fica marcado em laranja até completar (ou marque N/A se não existir).`, "warning");
+  }
+  return { RULES, list, isNa, badge, attachNa, readNa, warnSaved };
 })();
 
 /* ===================== Aba Notas fiscais ===================== */
@@ -159,7 +212,7 @@ async function renderInvoices(gen) {
         <div class="cab-grid">${items.sort((a, b) => numSort(a.code, b.code)).map(d => { const c = cabState(d), inv = invOf(d), tone = !c.has ? "empty" : c.w == null ? "nw" : c.w < 0 ? "over" : c.w <= 90 ? "soon" : "ok";
           return `<button type="button" class="drawer d-${tone}" data-drawer="${esc(d.id)}" title="Nº ${esc(d.code)}${c.has ? ` · nota Nº ${esc(c.doc.invoice_number || inv?.number || "")}` : " · sem nota"}">
             <span class="drawer-num">${esc(d.code)}</span>
-            <span class="drawer-nf">${c.has ? `${icon("receipt", 12)}NF ${esc(c.doc.invoice_number || inv?.number || "?")}` : "sem nota"}</span>
+            <span class="drawer-nf">${c.has ? `${icon("receipt", 12)}NF ${esc(c.doc.invoice_number || inv?.number || "?")}` : (c.doc?.na || []).includes("invoice") ? "N/A (sem nota)" : "sem nota"}</span>
             <span class="drawer-w">${!c.has ? "" : c.w == null ? "sem garantia" : c.w < 0 ? "garantia vencida" : c.w <= 90 ? `vence em ${c.w} d` : `até ${esc(dateOnly(`${c.doc?.warranty_until || inv?.warranty_until}T12:00:00`))}`}</span></button>`; }).join("")}</div></section>`; }).join("") : `<section class="card">${emptyState("Nenhum computador com esse filtro.", "", "box")}</section>`}
       <div class="legend"><span class="lg cab-lg d-ok">Garantia em dia</span><span class="lg cab-lg d-soon">Vence em até 90 dias</span><span class="lg cab-lg d-over">Garantia vencida</span><span class="lg cab-lg d-empty">Sem nota</span></div>`;
     qsa("[data-cab]").forEach(b => b.addEventListener("click", () => { s.cab = b.dataset.cab; paintCabinet(); }));
@@ -167,17 +220,20 @@ async function renderInvoices(gen) {
   };
   const paint = () => {
     if (s.tab === "cabinet") return paintCabinet();
-    const rows = smartFilter(list, s.q, n => [n.number, n.series, n.issuer_name, n.issuer_cnpj, fmtCnpj(n.issuer_cnpj), n.access_key, n.notes]);
-    qs("#inv-body").innerHTML = rows.length ? `<section class="card inv-table">
+    const found = smartFilter(list, s.q, n => [n.number, n.series, n.issuer_name, n.issuer_cnpj, fmtCnpj(n.issuer_cnpj), n.access_key, n.notes]);
+    const nPend = found.filter(n => EquipaPending.list("invoice", n).length).length;
+    const rows = s.filter === "pending" ? found.filter(n => EquipaPending.list("invoice", n).length) : found;
+    qs("#inv-body").innerHTML = `<div class="chips" role="group" aria-label="Filtro das notas"><button type="button" class="chip ${s.filter !== "pending" ? "on" : ""}" data-if="">Todas<b>${found.length}</b></button><button type="button" class="chip chip-pend ${s.filter === "pending" ? "on" : ""}" data-if="pending">Pendentes<b>${nPend}</b></button></div>` + (rows.length ? `<section class="card inv-table">
         <div class="inv-row inv-head" aria-hidden="true"><span>Nota</span><span>Emitente</span><span>Emissão</span><span class="num">Valor</span><span>Garantia</span><span>Vinculados</span></div>
         ${rows.map(n => { const l = linked(n); return `<button type="button" class="inv-row" data-inv="${esc(n.id)}">
-          <span class="inv-num"><b>Nº ${esc(n.number)}</b><small>${n.series ? `Série ${esc(n.series)}` : ""}${n.access_key ? `${n.series ? " · " : ""}chave ${esc(n.access_key.slice(-6))}` : ""}</small></span>
+          <span class="inv-num"><b>Nº ${esc(n.number)} ${EquipaPending.badge(EquipaPending.list("invoice", n), true)}</b><small>${n.series ? `Série ${esc(n.series)}` : ""}${n.access_key ? `${n.series ? " · " : ""}chave ${esc(n.access_key.slice(-6))}` : ""}</small></span>
           <span class="inv-who"><b>${esc(n.issuer_name || "Emitente não informado")}</b><small>${esc(fmtCnpj(n.issuer_cnpj) || "—")}</small></span>
           <span>${n.issue_date ? esc(dateOnly(`${n.issue_date}T12:00:00`)) : "—"}</span>
           <span class="num">${esc(fmtMoney(n.total_value))}</span>
           <span>${warrantyPill(n.warranty_until)}</span>
           <span class="inv-links">${l.eq.length ? `${icon("laptop", 14)}${l.eq.length}` : ""}${l.carts.length ? `${icon("cart", 14)}${l.carts.length}` : ""}${!l.eq.length && !l.carts.length ? `<span class="muted">nenhum</span>` : ""}</span>
-        </button>`; }).join("")}</section>` : `<section class="card">${emptyState(list.length ? "Nada com essa busca." : "Nenhuma nota fiscal ainda", list.length ? "Tente o número, o CNPJ ou o nome do emitente." : "Escaneie o código de barras da nota ou cadastre à mão.", "file")}</section>`;
+        </button>`; }).join("")}</section>` : `<section class="card">${emptyState(list.length ? "Nada com esse filtro." : "Nenhuma nota fiscal ainda", list.length ? "Tente o número, o CNPJ ou o nome do emitente." : "Escaneie o código de barras da nota ou cadastre à mão.", "file")}</section>`);
+    qsa("[data-if]").forEach(b => b.addEventListener("click", () => { s.filter = b.dataset.if; paint(); }));
     qsa("[data-inv]").forEach(b => b.addEventListener("click", () => openInvoice(list.find(n => String(n.id) === b.dataset.inv), { eqDocs, cDocs, devById, cartById })));
   };
   qsa("[data-itab]").forEach(b => b.addEventListener("click", () => { s.tab = b.dataset.itab; qsa("[data-itab]").forEach(x => x.classList.toggle("on", x === b)); qs("#inv-q").placeholder = s.tab === "cabinet" ? "Número do PC, modelo ou nota" : "Número, emitente, CNPJ ou chave"; paint(); }));
@@ -221,6 +277,7 @@ async function openInvoice(inv, ctx = null) {
     </form>`,
     foot: `${inv ? `<button class="btn btn-ghost danger" type="button" id="inv-del">${icon("trash", 17)}<span>Excluir nota</span></button>` : ""}<button class="btn" type="button" data-close>Cancelar</button><button class="btn btn-primary" type="submit" form="inv-form">Salvar nota</button>` });
   const form = qs("#inv-form", m);
+  EquipaPending.attachNa(form, "invoice", v.na);
   const paintEq = () => {
     const list = [...eqIds].map(id => ctx.devById.get(id)).filter(Boolean).sort((a, b) => numSort(a.code, b.code));
     qs("#inv-eq-n", m).textContent = list.length;
@@ -249,14 +306,14 @@ async function openInvoice(inv, ctx = null) {
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const f = new FormData(form), b = qs('.sheet-foot [type="submit"]', m);
-    const key = clean(f.get("access_key")).replace(/\D/g, "");
+    const key = form.elements.access_key.disabled ? "" : clean(f.get("access_key")).replace(/\D/g, "");
     if (key && !NfeKey.valid(key)) return notify("A chave de acesso não confere (44 dígitos com dígito verificador). Confira ou deixe em branco.", "warning");
     const cnpj = clean(f.get("issuer_cnpj")).replace(/\D/g, "");
     if (cnpj && cnpj.length !== 14) return notify("O CNPJ precisa ter 14 dígitos.", "warning");
     const value = clean(f.get("total_value")).replace(/\./g, "").replace(",", ".");
     if (value && !Number.isFinite(Number(value))) return notify("Valor inválido. Use o formato 1.234,56.", "warning");
     const row = { number: clean(f.get("number")), series: clean(f.get("series")) || null, issue_date: f.get("issue_date") || null, total_value: value ? Number(value) : null,
-      issuer_name: clean(f.get("issuer_name")) || null, issuer_cnpj: cnpj || null, warranty_until: f.get("warranty_until") || null, access_key: key || null, notes: clean(f.get("notes")) || null };
+      issuer_name: clean(f.get("issuer_name")) || null, issuer_cnpj: cnpj || null, warranty_until: f.get("warranty_until") || null, access_key: key || null, notes: clean(f.get("notes")) || null, na: EquipaPending.readNa(form) };
     if (!row.number) return form.reportValidity();
     setBusy(b, true, "Salvando…");
     try {
@@ -272,6 +329,7 @@ async function openInvoice(inv, ctx = null) {
       for (const c of nowCarts) await EquipaDocs.saveCart(c, { invoice_id: id, invoice_number: row.number, ...(applyW ? { warranty_until: row.warranty_until } : {}) });
       for (const c of [...startCarts].filter(x => !nowCarts.has(x))) await EquipaDocs.saveCart(c, { invoice_id: null, invoice_number: null });
       notify(`Nota Nº ${row.number} salva${eqIds.size ? ` com ${eqIds.size} equipamento(s)` : ""}.`, "success");
+      EquipaPending.warnSaved(EquipaPending.list("invoice", row), `Nota Nº ${row.number}`);
       m.close(); if (state.view === "invoices") refreshView(); else navigate("invoices");
     } catch (error) { notify(error.message && !error.code ? error.message : errText(error), "error"); }
     finally { setBusy(b, false); }
@@ -455,7 +513,7 @@ async function openInvoiceWizard({ prefill = null } = {}) {
   };
 
   /* ---------- Etapa 2: dados ---------- */
-  const readData = () => { const f = qs("#nf-data", m); if (!f) return; for (const k of ["number", "series", "issue_date", "total_value", "issuer_name", "issuer_cnpj", "warranty_until", "notes"]) if (f.elements[k]) v[k] = f.elements[k].value; };
+  const readData = () => { const f = qs("#nf-data", m); if (!f) return; for (const k of ["number", "series", "issue_date", "total_value", "issuer_name", "issuer_cnpj", "warranty_until", "notes"]) if (f.elements[k]) v[k] = f.elements[k].disabled ? "" : f.elements[k].value; v.na = EquipaPending.readNa(f); };
   const paintData = () => {
     v.issuer_cnpj = fmtCnpj(String(v.issuer_cnpj || "").replace(/\D/g, "")) || v.issuer_cnpj || "";
     setSheet(m, { body: `${stepper()}
@@ -477,6 +535,9 @@ async function openInvoiceWizard({ prefill = null } = {}) {
       </form>`,
       foot: `<button class="btn" type="button" id="nf-back">${icon("chevron", 16)}<span>Voltar</span></button><span class="foot-info"></span><button class="btn btn-primary btn-lg" type="submit" form="nf-data">Continuar</button>` });
     const f = qs("#nf-data", m);
+    // A chave fica no passo 1; aqui vai um campo escondido só para o N/A dela.
+    f.insertAdjacentHTML("beforeend", `<label class="field nf-key-na"><span>Chave de acesso</span><input name="access_key" value="${esc(v.access_key ? NfeKey.format(v.access_key) : "")}" readonly placeholder="Sem chave (lida no passo 1)"></label>`);
+    EquipaPending.attachNa(f, "invoice", v.na);
     qs("#nf-back", m).addEventListener("click", () => { readData(); go("read"); });
     f.elements.issuer_cnpj.addEventListener("input", e => {
       const d = e.target.value.replace(/\D/g, "").slice(0, 14);
@@ -495,6 +556,8 @@ async function openInvoiceWizard({ prefill = null } = {}) {
       const val = clean(v.total_value).replace(/\./g, "").replace(",", ".");
       if (val && !Number.isFinite(Number(val))) { notify("Valor inválido. Use o formato 1.234,56.", "warning"); return f.elements.total_value.focus(); }
       if (v.warranty_until && v.issue_date && v.warranty_until < v.issue_date) { notify("A garantia termina antes da emissão. Confira as datas.", "warning"); return f.elements.warranty_until.focus(); }
+      const pend = EquipaPending.list("invoice", v);
+      if (pend.length) notify(`Faltando: ${pend.map(x => x.label.toLowerCase()).join(", ")}. Pode seguir — a nota fica marcada como pendente até completar (ou marque N/A).`, "warning");
       go("items");
     });
     setTimeout(() => (clean(v.number) ? f.elements.issuer_name : f.elements.number)?.focus(), 60);
@@ -565,7 +628,9 @@ async function openInvoiceWizard({ prefill = null } = {}) {
     const byModel = [...chosen.reduce((acc, d) => acc.set(modelKey(d), (acc.get(modelKey(d)) || 0) + 1), new Map())];
     const val = clean(v.total_value).replace(/\./g, "").replace(",", ".");
     const rows = [["Nota", `Nº ${v.number}${v.series ? ` · série ${v.series}` : ""}`], ["Emitente", [v.issuer_name, fmtCnpj(v.issuer_cnpj.replace(/\D/g, ""))].filter(Boolean).join(" · ")], ["Emissão", v.issue_date && dateOnly(`${v.issue_date}T12:00:00`)], ["Valor", val ? fmtMoney(Number(val)) : ""], ["Chave de acesso", v.access_key && NfeKey.format(v.access_key)], ["Observações", v.notes]].filter(([, x]) => x);
+    const pend = EquipaPending.list("invoice", v);
     setSheet(m, { body: `${stepper()}
+      ${pend.length ? `<div class="callout callout-pending">${icon("warn", 18)}<span><b>Vai salvar com pendência:</b> ${esc(pend.map(x => x.label.toLowerCase()).join(", "))}. Pode completar depois na ficha da nota.</span></div>` : ""}
       <div class="nf-review">
         <dl class="info">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join("")}<div><dt>Garantia</dt><dd>${v.warranty_until ? warrantyPill(v.warranty_until) : "Não informada"}</dd></div></dl>
         <section class="card nf-review-items"><header class="card-head"><h2>${icon("laptop", 16)} ${chosen.length} equipamento(s)${cartSel.size ? ` · ${cartSel.size} carrinho(s)` : ""}</h2>${v.warranty_until && (chosen.length || cartSel.size) ? `<span class="count">${ui.applyW ? "recebem a garantia da nota" : "garantia não aplicada"}</span>` : ""}</header>
@@ -579,10 +644,11 @@ async function openInvoiceWizard({ prefill = null } = {}) {
       try {
         const cnpj = v.issuer_cnpj.replace(/\D/g, "");
         const row = { number: clean(v.number), series: clean(v.series) || null, issue_date: v.issue_date || null, total_value: val ? Number(val) : null,
-          issuer_name: clean(v.issuer_name) || null, issuer_cnpj: cnpj || null, warranty_until: v.warranty_until || null, access_key: v.access_key || null, notes: clean(v.notes) || null };
+          issuer_name: clean(v.issuer_name) || null, issuer_cnpj: cnpj || null, warranty_until: v.warranty_until || null, access_key: v.access_key || null, notes: clean(v.notes) || null, na: v.na || [] };
         const res = await supabase.from("equipa_invoices").insert(row).select("id").single();
         if (res.error) throw /23505|duplicate/i.test(`${res.error.code} ${res.error.message}`) ? new Error("Já existe uma nota com essa chave de acesso.") : res.error;
         const id = res.data.id, w = ui.applyW && row.warranty_until ? { warranty_until: row.warranty_until } : {};
+        EquipaPending.warnSaved(EquipaPending.list("invoice", row), `Nota Nº ${row.number}`);
         if (chosen.length) await EquipaDocs.saveEquipment(chosen.map(d => d.id), { invoice_id: id, invoice_number: row.number, ...w });
         for (const c of cartSel) await EquipaDocs.saveCart(c, { invoice_id: id, invoice_number: row.number, ...w });
         delete m.dataset.locked;
@@ -694,7 +760,7 @@ async function openInvoiceBatch() {
         <span><input data-k="total_value" inputmode="decimal" value="${r.total_value == null || r.total_value === "" ? "" : esc(typeof r.total_value === "number" ? r.total_value.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : r.total_value)}" placeholder="0,00"></span>
         <span><input data-k="warranty_until" type="date" value="${esc(r.warranty_until)}"></span>
         <span class="nb-range"><input data-k="range" value="${esc(r.range)}" placeholder="Ex.: 1-30, PD-01-PD-12"><small>${r.units ? `${r.units} unidade(s) na nota · ` : ""}${expandCodes(r.range || "").filter(c => byCode.has(norm(c))).length} vinculado(s)</small></span>
-        <span class="nb-state">${r.exists ? pill("unavailable", "Já cadastrada") : pr.length ? `<span class="pill pill-overdue" title="${esc(pr.join(" · "))}">${esc(pr[0])}</span>` : pill("available", "Pronta")}<button type="button" class="icon-btn" data-del="${esc(r.uid)}" aria-label="Tirar da lista">${icon("x", 16)}</button></span>
+        <span class="nb-state">${r.exists ? pill("unavailable", "Já cadastrada") : pr.length ? `<span class="pill pill-overdue" title="${esc(pr.join(" · "))}">${esc(pr[0])}</span>` : EquipaPending.list("invoice", { ...r, total_value: r.total_value === "" ? null : r.total_value }).length ? EquipaPending.badge(EquipaPending.list("invoice", { ...r, total_value: r.total_value === "" ? null : r.total_value }), true) : pill("available", "Pronta")}<button type="button" class="icon-btn" data-del="${esc(r.uid)}" aria-label="Tirar da lista">${icon("x", 16)}</button></span>
       </div>`; }).join("")}`;
     paintPcs();
     const ready = rows.filter(r => !r.exists && !problems(r).length).length, bad = rows.filter(r => !r.exists && problems(r).length).length, skip = rows.filter(r => r.exists).length;
@@ -804,7 +870,7 @@ async function openInvoiceBatch() {
       }
       delete m.dataset.locked;
       setSheet(m, { title: "Notas cadastradas", subtitle: "",
-        body: `<div class="done"><span class="done-ic">${icon("check", 30)}</span><h3>${saved.length} nota${saved.length === 1 ? "" : "s"} salva${saved.length === 1 ? "" : "s"}</h3><p>${linked ? `${linked} equipamento(s) vinculado(s)` : "Sem equipamentos vinculados (dá para vincular na ficha de cada nota)"}${rows.some(r => r.exists) ? ` · ${rows.filter(r => r.exists).length} já cadastrada(s) foram puladas` : ""}</p></div>`,
+        body: `<div class="done"><span class="done-ic">${icon("check", 30)}</span><h3>${saved.length} nota${saved.length === 1 ? "" : "s"} salva${saved.length === 1 ? "" : "s"}</h3><p>${linked ? `${linked} equipamento(s) vinculado(s)` : "Sem equipamentos vinculados (dá para vincular na ficha de cada nota)"}${rows.some(r => r.exists) ? ` · ${rows.filter(r => r.exists).length} já cadastrada(s) foram puladas` : ""}</p>${(n => n ? `<div class="callout callout-pending">${icon("warn", 18)}<span><b>${n} nota(s) com pendência</b> (ex.: emitente, valor ou garantia). Elas aparecem em laranja no filtro “Pendentes” da lista.</span></div>` : "")(payload.filter(x => EquipaPending.list("invoice", x).length).length)}</div>`,
         foot: `<button class="btn" type="button" id="nb-list">${icon("receipt", 17)}<span>Ver notas fiscais</span></button><button class="btn btn-primary btn-lg" type="button" id="nb-again">${icon("plus", 17)}<span>Cadastrar mais notas</span></button>` });
       qs("#nb-list", m).addEventListener("click", () => { m.close(); navigate("invoices"); });
       qs("#nb-again", m).addEventListener("click", () => { m.close(); openInvoiceBatch(); });

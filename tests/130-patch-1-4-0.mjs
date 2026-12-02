@@ -79,6 +79,16 @@ assert.match(inv, /continuous: true/, 'Scanner em sequência');
 assert.match(inv, /Distribuir em ordem/, 'Distribui um PC por nota, na ordem');
 assert.match(inv, /const nextRow = \(\) =>/, 'Clique no PC vai para a próxima nota sem PC');
 assert.match(inv, /Armário por PC/, 'Subaba Armário');
+// Pendências: avisa, deixa salvar, marca em laranja; N/A onde faz sentido
+assert.match(inv, /const EquipaPending = /, 'Regras de pendência');
+for (const k of ['equipment', 'cart', 'invoice']) assert(inv.includes(k + ': [['), 'Regras para ' + k);
+assert.match(inv, /function attachNa/, 'Botão N/A nos formulários');
+assert.match(inv, /function warnSaved/, 'Aviso ao salvar com pendência');
+assert.match(dev, /callout-pending/, 'Ficha do PC mostra a pendência');
+assert.match(dev, /\["pending", "Pendentes"/, 'Filtro Pendentes em Equipamentos');
+assert.match(carts, /EquipaPending\.attachNa\(form, "cart"/, 'Carrinho tem N/A');
+const sqlPend = read('supabase/migrations/20261201020000_equipa_1_4_0_pendencias.sql');
+assert.match(sqlPend, /add column if not exists na text\[\]/);
 // Controle com muitos retirados: lista por computador em blocos
 assert.match(control, /itemsLimit/);
 console.log('Patch Notes 1.4.0 — aprovada.');

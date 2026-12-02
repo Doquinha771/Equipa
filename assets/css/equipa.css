@@ -1,23 +1,24 @@
 /* Equipa 1.4.0 — sistema visual.
    Um acento (verde-água do logo), cinco cores de situação, tipografia do sistema.
-   ESCURO por padrão (azul-grafite profundo); CLARO opcional, pelo botão de tema. */
+   CLARO por padrão; ESCURO opcional, pelo botão de tema (fica salvo).
+   Contraste medido: textos ≥ 4,5:1 (principal ≥ 7:1), bordas visíveis nos dois temas. */
 
-/* Claro (opcional): branco e cinza-azulado limpos, situação com cores nítidas. */
+/* Claro (padrão): branco e cinza-azulado limpos, bordas visíveis, situação com cores nítidas. */
 :root {
-  --bg: #f3f5f9; --surface: #ffffff; --surface-2: #f6f8fb; --surface-3: #e8edf4;
-  --line: #e2e7ef; --line-strong: #cbd3df;
-  --ink: #101828; --ink-2: #3d4a5c; --ink-3: #66717f;
-  --accent: #0d7f74; --accent-ink: #ffffff; --accent-soft: #dcf3ef; --accent-line: #93d5cb;
-  --ok: #15803d; --ok-soft: #e3f5e9; --ok-line: #9fd8b3;
-  --use: #2560d6; --use-soft: #e6eefc; --use-line: #a9c2f2;
-  --late: #c81e3a; --late-soft: #fde8ec; --late-line: #f0a8b5;
-  --fix: #b45309; --fix-soft: #fdf0dc; --fix-line: #eec58a;
-  --off: #64748b; --off-soft: #eef1f5; --off-line: #ced5df;
-  --shadow-1: 0 1px 2px rgba(16, 24, 40, .06);
+  --bg: #eef1f6; --surface: #ffffff; --surface-2: #f5f7fa; --surface-3: #e6eaf0;
+  --line: #c8d0dc; --line-strong: #a3aebe;
+  --ink: #0f172a; --ink-2: #334155; --ink-3: #556274;
+  --accent: #0a6c63; --accent-ink: #ffffff; --accent-soft: #dcf3ef; --accent-line: #8fd0c6;
+  --ok: #11703a; --ok-soft: #e2f4e8; --ok-line: #9bd3ae;
+  --use: #1f56c3; --use-soft: #e6eefc; --use-line: #a6bff0;
+  --late: #be1b36; --late-soft: #fde8ec; --late-line: #eea3b0;
+  --fix: #9a4806; --fix-soft: #fdf0dc; --fix-line: #e9bd7f;
+  --off: #536175; --off-soft: #edf0f4; --off-line: #c5cdd8;
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, .08), 0 1px 1px rgba(16, 24, 40, .04);
   --shadow-2: 0 20px 40px -16px rgba(16, 24, 40, .25), 0 2px 6px rgba(16, 24, 40, .06);
   --overlay: rgba(15, 23, 42, .45);
   --glow: rgba(13, 127, 116, .07);
-  --nb-shell: #ffffff; --nb-screen: #0d7f74; --nb-glow: #ffffff;
+  --nb-shell: #ffffff; --nb-screen: #0a6c63; --nb-glow: #ffffff;
   --nb-lid: #2b3340; --nb-glass: #161c25; --nb-sheen: rgba(255, 255, 255, .28);
   --r-sm: 6px; --r: 9px; --r-lg: 12px;
   --ease: cubic-bezier(.2, .8, .2, 1);
@@ -26,11 +27,11 @@
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Consolas, monospace;
   color-scheme: light;
 }
-/* Escuro (padrão): azul-grafite profundo, superfícies em degraus suaves, acento vivo. */
+/* Escuro (opcional): azul-grafite profundo, superfícies em degraus, bordas visíveis, acento vivo. */
 :root[data-theme="dark"] {
-  --bg: #0b0e13; --surface: #12161d; --surface-2: #181d26; --surface-3: #212835;
-  --line: #222937; --line-strong: #313a4a;
-  --ink: #e9ecf1; --ink-2: #b2bac7; --ink-3: #7e8899;
+  --bg: #0b0e13; --surface: #131820; --surface-2: #19202a; --surface-3: #222a36;
+  --line: #2c3544; --line-strong: #4a5568;
+  --ink: #eef1f5; --ink-2: #bdc5d1; --ink-3: #939dae;
   --accent: #3cc8b4; --accent-ink: #04130f; --accent-soft: #0f2c29; --accent-line: #1f5d55;
   --ok: #5fd08a; --ok-soft: #10261a; --ok-line: #1f4a31;
   --use: #7aa7ff; --use-soft: #121e36; --use-line: #27406b;
@@ -41,7 +42,7 @@
   --shadow-2: 0 24px 48px -16px rgba(0, 0, 0, .8), 0 2px 8px rgba(0, 0, 0, .4);
   --overlay: rgba(3, 6, 10, .66);
   --glow: rgba(60, 200, 180, .07);
-  --nb-shell: #12161d; --nb-screen: #3cc8b4;
+  --nb-shell: #131820; --nb-screen: #3cc8b4;
   --nb-lid: #3a4352; --nb-glass: #0e1218; --nb-sheen: rgba(255, 255, 255, .2);
   color-scheme: dark;
 }
@@ -1412,3 +1413,28 @@ button.nf-choice:hover { border-color: var(--accent-line); box-shadow: var(--sha
 .sheet-body { grid-auto-rows: max-content; }
 .sheet-body > * { min-width: 0; }
 .nf-choice { min-width: 0; }
+
+/* Legibilidade (1.4.0): textos de ajuda dentro dos campos e campos desativados bem visíveis. */
+::placeholder { color: var(--ink-3); opacity: 1; }
+input:disabled, select:disabled, textarea:disabled { background: var(--surface-3); color: var(--ink-3); }
+.btn:disabled { opacity: .55; }
+
+/* ===================== Pendências (laranja) e N/A ===================== */
+.pill-pending { background: var(--fix-soft); color: var(--fix); border: 1px solid var(--fix-line); }
+.pill-pending::before { background: var(--fix); }
+.callout-pending { background: var(--fix-soft); border: 1px solid var(--fix-line); }
+.callout-pending > .ic { color: var(--fix); }
+.callout-pending .btn { margin-left: auto; }
+.chip-pend:not(.on) { border-color: var(--fix-line); color: var(--fix); }
+.tile .pend-dot, .row .pend-dot { position: absolute; top: 5px; left: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--fix); box-shadow: 0 0 0 2px var(--surface); }
+.row-main b .pill { margin-left: 6px; vertical-align: 1px; font-size: 11px; padding: 1px 7px; }
+.cc-name .pill, .inv-num .pill { justify-self: start; margin-top: 3px; font-size: 11px; padding: 1px 7px; }
+.inv-num b .pill { margin: 0 0 0 6px; vertical-align: 1px; }
+.na-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 0 7px; height: 20px; border-radius: 6px; border: 1px solid var(--line-strong); font-size: 11px; font-weight: 700; color: var(--ink-3); cursor: pointer; vertical-align: 1px; text-transform: none; letter-spacing: 0; }
+.na-toggle input { width: 12px; height: 12px; margin: 0; accent-color: var(--accent); }
+.na-toggle:has(input:checked) { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.field.is-na input, .field.is-na select { background: var(--surface-3); color: var(--ink-3); border-style: dashed; }
+.nf-key-na input { font-family: var(--mono); font-size: 13px; }
+/* O botão N/A fica na mesma linha do título do campo (campos lado a lado continuam alinhados). */
+.field > span:has(> .na-toggle), .field > legend:has(> .na-toggle) { display: flex; align-items: center; gap: 8px; min-height: 20px; white-space: nowrap; }
+.field > span > .na-toggle, .field > legend > .na-toggle { margin-left: auto; height: 18px; }

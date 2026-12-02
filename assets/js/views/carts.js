@@ -23,6 +23,11 @@ async function renderCarts(gen) {
   if (!alive(gen)) return;
   const { map, devices, byCode, st } = ctx;
   const loose = devices.filter(d => !map.byCode.has(norm(d.code)));
+  // Pendências do cadastro de cada carrinho (só a administração vê).
+  let cdocs = new Map();
+  if (admin) try { cdocs = new Map((await EquipaDocs.cartDocs()).map(x => [String(x.cart_id), x])); } catch {}
+  if (!alive(gen)) return;
+  const cartPend = c => admin ? EquipaPending.list("cart", c, cdocs.get(String(c.cart_id))).filter(x => !EquipaDocs.missing || !["invoice", "warranty", "serial_number"].includes(x.key)) : [];
   setTitle("Carrinhos", `${map.carts.length} carrinho(s) · ${map.byCode.size} computador(es) com carrinho`);
   const paint = () => {
     const rows = smartFilter(map.carts, state.carts.q, c => [cartName(c), `carrinho ${c.cart_number}`, c.location_text, ...(c.equipment_codes || [])]);
@@ -32,7 +37,7 @@ async function renderCarts(gen) {
       const cap = Number(c.capacity || 0) || ds.length, pct = k => cap ? (n(k) * 100 / cap) : 0;
       const models = [...ds.reduce((a, d) => a.set(modelKey(d), (a.get(modelKey(d)) || 0) + 1), new Map())];
       return `<button type="button" class="cart-card2" data-open="${esc(c.cart_id)}">
-        <span class="cc-top"><span class="cart-ic">${icon("cart", 22)}</span><span class="cc-name"><b>${esc(cartName(c))}</b><small>${esc(c.location_text || "Local não informado")}</small></span><span class="cc-num"><b>${inside}</b><small>de ${ds.length} guardados</small></span></span>
+        <span class="cc-top"><span class="cart-ic">${icon("cart", 22)}</span><span class="cc-name"><b>${esc(cartName(c))}</b><small>${esc(c.location_text || "Local não informado")}</small>${EquipaPending.badge(cartPend(c), true)}</span><span class="cc-num"><b>${inside}</b><small>de ${ds.length} guardados</small></span></span>
         <span class="cc-bar"><i class="s-available" style="width:${pct("available")}%"></i><i class="s-in_use" style="width:${pct("in_use")}%"></i><i class="s-overdue" style="width:${pct("overdue")}%"></i><i class="s-maintenance" style="width:${pct("maintenance")}%"></i></span>
         <span class="cc-dots">${ds.map(d => `<i class="s-${st(d)}" title="Nº ${esc(d.code)} · ${esc(statusLabel(st(d)))}"></i>`).join("")}${Array.from({ length: Math.max(0, Math.min(60, cap - ds.length)) }, () => `<i class="empty"></i>`).join("")}</span>
         <span class="cc-foot">${out ? `<span class="lg s-in_use">${out} fora</span>` : `<span class="lg s-available">todos guardados</span>`}${n("overdue") ? `<span class="lg s-overdue">${n("overdue")} atrasado(s)</span>` : ""}${n("maintenance") ? `<span class="lg s-maintenance">${n("maintenance")} manutenção</span>` : ""}<span class="cc-models">${esc(models.map(([k, v]) => `${v}× ${k}`).join(" · "))}</span></span>
@@ -118,7 +123,8 @@ async function renderCartDetail(gen, cartId) {
     if (!list.length) {
       const models = [...ds.reduce((a, d) => a.set(modelKey(d), (a.get(modelKey(d)) || 0) + 1), new Map())];
       const docRows = cartDoc ? [["Nº de série", cartDoc.serial_number], ["Nota fiscal", cartDoc.invoice_number && `Nº ${cartDoc.invoice_number}`]].filter(([, v]) => v) : [];
-      panel.innerHTML = `${docRows.length || cartDoc?.warranty_until ? `<h3>Carrinho</h3><dl class="info info-1">${docRows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${cartDoc?.warranty_until ? `<div><dt>Garantia</dt><dd>${warrantyPill(cartDoc.warranty_until)}</dd></div>` : ""}</dl>` : ""}<h3>Neste carrinho</h3><div class="ce-mix">${models.map(([k, v]) => `<span>${icon("laptop", 13)} ${v} × ${esc(k)}</span>`).join("") || "<span>Vazio</span>"}</div>
+      const cp = admin ? EquipaPending.list("cart", cart, cartDoc).filter(x => !EquipaDocs.missing || !["invoice", "warranty", "serial_number"].includes(x.key)) : [];
+      panel.innerHTML = `${cp.length ? `<div class="callout callout-pending">${icon("warn", 18)}<span><b>Cadastro pendente:</b> ${esc(cp.map(x => x.label.toLowerCase()).join(", "))}. Use “Editar” para completar ou marcar N/A.</span></div>` : ""}${docRows.length || cartDoc?.warranty_until ? `<h3>Carrinho</h3><dl class="info info-1">${docRows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${cartDoc?.warranty_until ? `<div><dt>Garantia</dt><dd>${warrantyPill(cartDoc.warranty_until)}</dd></div>` : ""}</dl>` : ""}<h3>Neste carrinho</h3><div class="ce-mix">${models.map(([k, v]) => `<span>${icon("laptop", 13)} ${v} × ${esc(k)}</span>`).join("") || "<span>Vazio</span>"}</div>
         <p class="hint">${icon("info", 14)} Clique numa vaga para ver qual computador do inventário está nela (modelo, série, patrimônio, com quem está).</p>
         <div class="legend"><span class="lg s-available">Guardado</span><span class="lg s-in_use">Fora</span><span class="lg s-overdue">Atrasado</span><span class="lg s-maintenance">Manutenção</span></div>
         ${n("available") ? `<button class="btn btn-primary btn-block" type="button" data-act="out-all">${icon("out", 17)}Retirar do carrinho (${n("available")} livres)</button>` : ""}`;
@@ -275,6 +281,7 @@ async function openCartForm(rec = null) {
 
   const form = qs("#cart-form", m), groupsHost = qs("#ce-groups", m);
   EquipaDocs.fillDatalist(m);
+  if (!EquipaDocs.missing) EquipaPending.attachNa(form, "cart", doc?.na);
   const groupKey = d => ui.by === "type" ? schoolGroupLabel(d.school_group) : modelKey(d);
   const free = d => !otherCart(d) && !chosen.has(String(d.id));
   const add = ids => { const cap = Number(form.elements.capacity.value) || 0; let n = 0; for (const id of ids) { if (cap && chosen.size >= cap) { notify(`O carrinho tem ${cap} vagas.`, "warning"); break; } if (!chosen.has(id)) { chosen.add(id); n++; } } return n; };
@@ -372,13 +379,14 @@ async function openCartForm(rec = null) {
         for (let i = 0; i < ids.length; i += 100) await supabase.from("equipments").update({ location_text: args.p_location_text }).in("id", ids.slice(i, i + 100));
       }
       // Nota fiscal, série e garantia do carrinho (tabela própria; não trava o salvamento do carrinho).
-      const docs = EquipaDocs.read(form);
-      if (doc || Object.values(docs).some(Boolean)) {
+      const docs = { ...EquipaDocs.read(form), na: EquipaPending.readNa(form) };
+      if (doc || Object.values(docs).some(v => Array.isArray(v) ? v.length : v)) {
         try {
           const id = editing ? rec.id : (await loadCartMap(true)).carts.find(c => Number(c.cart_number) === number)?.cart_id;
           await EquipaDocs.saveCart(id, docs);
         } catch (de) { notify(de.message && !de.code ? de.message : errText(de), "warning"); }
       }
+      EquipaPending.warnSaved(EquipaPending.list("cart", { location_text: args.p_location_text, capacity: args.p_capacity }, docs).filter(x => !EquipaDocs.missing || !["invoice", "warranty", "serial_number"].includes(x.key)), cartName({ cart_name: args.p_name, cart_number: number }));
       notify(editing ? `Carrinho atualizado: ${list.length} computador(es).` : res.data?.reused ? "Carrinho reativado com o mesmo número e QR." : `Carrinho criado com ${list.length} computador(es).`, "success");
       m.close(); cartMapCache.at = 0; invalidateData(); if (state.view === "carts") refreshView();
     } catch (error) { notify(error.message && !error.code ? error.message : errText(error), "error"); }
