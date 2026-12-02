@@ -1,230 +1,322 @@
-ALLOCA+ INSTITUTIONAL SOFTWARE LICENSE
-Version 1.0
+LICENÇA DE USO INSTITUCIONAL E DE CONTRIBUIÇÃO EDUCACIONAL DO EQUIPA
+(anteriormente denominado "Aloca+")
 
-Copyright (c) 2026 Aloca+
-All rights reserved.
+Versão 2.1 — 01 de dezembro de 2026
 
-Licensed exclusively to:
-E.E. Amador e Catharina Saporito Augusto
+Copyright (c) 2026 Os Quatro Titulares (alunos autores do Equipa).
+Todos os direitos reservados, salvo os expressamente concedidos nesta Licença.
 
 
-1. SCOPE
+PREÂMBULO
 
-Aloca+ is proprietary software developed specifically for the internal
-operations of E.E. Amador e Catharina Saporito Augusto.
+O Equipa foi criado por quatro alunos como contribuição à comunidade da
+E.E. Amador e Catharina Saporito Augusto, para ajudar a escola a controlar os
+computadores, carrinhos e demais equipamentos de uso pedagógico. Esta Licença
+existe para que a escola possa usar o Equipa de forma gratuita e segura, e, ao
+mesmo tempo, para garantir que o projeto continue sob a decisão de quem o criou.
 
-The software is intended to support the registration, identification,
-allocation, checkout, return, tracking, and management of equipment used
-within the institution.
 
-This license grants a limited, non-exclusive, non-transferable right to use
-Aloca+ solely within the institution identified above.
+CAPÍTULO I — DEFINIÇÕES
 
+Art. 1º Para os fins desta Licença, consideram-se:
 
-2. AUTHORIZED USERS
+I – SOFTWARE: o programa de computador denominado Equipa, compreendendo o
+código-fonte, o código-objeto, o site, os pacotes de instalação, o esquema e as
+migrations do banco de dados, as funções de servidor, a documentação, a
+identidade visual, os textos, as telas, a arquitetura e quaisquer versões,
+correções, melhorias e obras derivadas;
 
-Aloca+ may be used only by individuals authorized by
-E.E. Amador e Catharina Saporito Augusto, including:
+II – OS QUATRO TITULARES (ou "Titulares"): os quatro alunos autores do
+SOFTWARE, coautores e titulares dos direitos patrimoniais sobre ele, cuja
+identificação consta em registro de autoria mantido pelos próprios Titulares
+e que poderá ser apresentado sempre que necessário à comprovação de autoria,
+sem necessidade de constar neste documento;
 
-- administrators;
-- teachers;
-- students;
-- employees;
-- technical staff;
-- other individuals expressly authorized by the institution.
+III – ESCOLA BENEFICIÁRIA (ou "Escola"): a E.E. Amador e Catharina Saporito
+Augusto, unidade da rede pública estadual, por meio de sua direção e das
+pessoas por ela autorizadas;
 
-Access to specific features, records, and administrative functions may be
-restricted according to each user's assigned role and permissions.
+IV – DELIBERAÇÃO DOS TITULARES: a decisão tomada na forma do Capítulo IV;
 
+V – TERCEIRO INTERESSADO: qualquer pessoa física ou jurídica, de direito público
+ou privado, diversa dos Titulares e da Escola Beneficiária, inclusive órgãos e
+entidades do Poder Público, outras unidades escolares, secretarias de educação,
+empresas, fundações e organizações sem fins lucrativos;
 
-3. PERMITTED USE
+VI – DADOS DA ESCOLA: os dados inseridos no SOFTWARE durante o seu uso pela
+Escola, tais como inventário, movimentações, contas de usuários, notas fiscais
+e registros de auditoria.
 
-The institution may install and operate official versions of Aloca+ on
-authorized devices for legitimate educational, administrative, technical,
-equipment-management, and internal testing purposes.
 
-Official APK packages may be distributed internally when necessary for the
-installation, testing, maintenance, or operation of the software.
+CAPÍTULO II — TITULARIDADE E NATUREZA DA CONTRIBUIÇÃO
 
+Art. 2º O SOFTWARE é obra criada em regime de coautoria pelos Quatro Titulares
+e é protegido pela Lei nº 9.609/1998 (Lei do Software) e, no que couber, pela
+Lei nº 9.610/1998 (Lei de Direitos Autorais).
 
-4. RESTRICTIONS
+§ 1º O SOFTWARE não foi desenvolvido em razão de contrato de trabalho, de
+prestação de serviços, de encomenda ou de vínculo estatutário com a Escola ou
+com o Poder Público. A titularidade dos direitos patrimoniais permanece
+integralmente com os Titulares, nos termos do art. 4º da Lei nº 9.609/1998
+(a contrario sensu).
 
-Except with prior written authorization from the project owner, the software
-may not be:
+§ 2º Os direitos morais de autor, em especial o direito de ser reconhecido
+como autor, são inalienáveis e irrenunciáveis (arts. 24 e 27 da Lei nº
+9.610/1998). A Escola manterá a indicação de autoria "Equipa — criado por
+alunos da E.E. Amador e Catharina Saporito Augusto" nas telas e documentos
+em que o SOFTWARE for apresentado.
 
-- used by another school, institution, company, organization, or individual;
-- sold, rented, sublicensed, leased, or commercially exploited;
-- publicly redistributed or made available for unrestricted download;
-- repackaged or redistributed as an unofficial version;
-- modified and redistributed as a separate or derivative product;
-- used to impersonate or misrepresent the official Aloca+ project;
-- used to gain unauthorized access to institutional systems or information.
+Art. 3º O uso concedido à Escola por esta Licença é uma CONTRIBUIÇÃO
+EDUCACIONAL dos Titulares, gratuita e sem qualquer ônus para a Escola ou para o
+Poder Público.
 
-Possession of an APK package, source file, documentation, database structure,
-or any other component of Aloca+ does not constitute authorization to use,
-modify, or redistribute the software.
+Parágrafo único. A contribuição não implica cessão, transferência, doação ou
+renúncia de direitos autorais ou patrimoniais, nem cria vínculo de qualquer
+natureza entre os Titulares e a Escola.
 
 
-5. SOFTWARE DISTRIBUTION
+CAPÍTULO III — DIREITOS E DEVERES DA ESCOLA BENEFICIÁRIA
 
-Distribution of Aloca+ is restricted to authorized internal use by
-E.E. Amador e Catharina Saporito Augusto.
+Art. 4º Fica concedida à Escola Beneficiária licença de uso gratuita, não
+exclusiva, intransferível e insublicenciável do SOFTWARE, para as finalidades
+de inventário, retirada, devolução, manutenção, localização, conferência,
+documentação fiscal e auditoria dos seus equipamentos.
 
-The institution may distribute official application packages among its
-authorized users and devices when required for normal operation.
+Art. 5º A Escola PODE:
 
-Distribution outside the institution requires prior authorization from the
-project owner.
+I – usar as versões oficiais do SOFTWARE liberadas pelos Titulares;
 
+II – autorizar professores, alunos, funcionários e equipe técnica a usar o
+SOFTWARE, conforme os perfis de acesso;
 
-6. SOURCE CODE
+III – sugerir correções, melhorias e novas funções aos Titulares;
 
-Unless separately authorized, access to the source code does not grant any
-right to publish, redistribute, sublicense, sell, or commercially exploit
-Aloca+ or derivative works based on it.
+IV – solicitar, a qualquer tempo, a exportação dos Dados da Escola;
 
-The source code and related development materials remain protected works.
+V – suspender o uso do SOFTWARE ou o acesso de contas, como medida de
+contenção, quando houver risco à segurança ou aos dados pessoais, comunicando
+os Titulares em seguida (art. 46 da Lei nº 13.709/2018).
 
-No rights are granted except those expressly stated in this license.
+Art. 6º A Escola NÃO PODE, por si, por seus servidores ou por terceiros:
 
+I – alterar, corrigir, melhorar, adaptar, traduzir, descompilar ou de qualquer
+forma modificar o SOFTWARE, ou criar obra derivada dele;
 
-7. DATA ACCESS AND PRIVACY
+II – publicar, redistribuir, copiar para outro ambiente, ceder, vender,
+alugar, sublicenciar ou disponibilizar o SOFTWARE a Terceiro Interessado;
 
-Users may access only the information and functionality required by their
-authorized role.
+III – negociar, autorizar, aprovar ou assinar, em nome dos Titulares,
+qualquer acordo que envolva o SOFTWARE;
 
-Information processed by Aloca+, including equipment records, transaction
-history, user information, class information, and institutional records,
-must be used solely for legitimate institutional purposes.
+IV – tomar qualquer medida sobre o SOFTWARE que dependa de Deliberação dos
+Titulares, ainda que a pedido de órgão superior, salvo ordem judicial;
 
-Access to the software does not grant ownership of institutional data or
-permission to extract, disclose, copy, or distribute such information outside
-authorized purposes.
+V – remover ou ocultar a indicação de autoria.
 
-The institution remains responsible for defining appropriate user access,
-data-management procedures, and internal privacy practices.
+Art. 7º Os Dados da Escola pertencem à Escola e ao Poder Público a que ela se
+vincula. Os Titulares não poderão reter, usar para outra finalidade ou
+condicionar a entrega desses dados a qualquer contrapartida, e deverão
+viabilizar a sua exportação em formato aberto quando solicitada.
 
 
-8. DEVELOPMENT AND PRE-RELEASE VERSIONS
+CAPÍTULO IV — DELIBERAÇÃO DOS TITULARES (REGRA DOS QUATRO)
 
-Versions identified as Pre-Alpha, Alpha, Beta, Preview, Development, Test, or
-similar designations are pre-release software.
+Art. 8º Dependem de Deliberação dos Titulares, sob pena de nulidade do ato
+perante esta Licença:
 
-Such versions may contain incomplete functionality, defects, compatibility
-issues, database changes, or other unexpected behavior.
+I – qualquer alteração, mudança, correção, melhoria, nova função, remoção de
+função ou nova versão do SOFTWARE;
 
-Pre-release versions are intended for evaluation and internal testing and
-should not be relied upon as the sole authoritative record of institutional
-equipment or transactions.
+II – qualquer alteração do banco de dados, da hospedagem, das integrações ou
+dos serviços de terceiros utilizados;
 
+III – a publicação, redistribuição ou disponibilização do SOFTWARE a qualquer
+pessoa;
 
-9. OWNERSHIP
+IV – qualquer uso, venda, licenciamento, cessão ou acordo envolvendo o
+SOFTWARE fora da Escola Beneficiária (Capítulo V);
 
-Aloca+, including its software, application packages, documentation, visual
-identity, architecture, and related project materials, remains the property
-of its respective rights holder.
+V – a alteração desta Licença, dos Termos de Uso ou da Política de
+Privacidade do SOFTWARE;
 
-This license grants permission to use the software under the conditions
-defined herein.
+VI – a mudança do nome, da marca ou da identidade visual do SOFTWARE.
 
-No ownership, intellectual property, trademark, or redistribution rights are
-transferred to the institution or its users.
+Art. 9º A Deliberação dos Titulares considera-se aprovada:
 
+I – pela concordância dos quatro Titulares (unanimidade); ou
 
-10. DISCLAIMER OF WARRANTY
+II – pela concordância de três dos quatro Titulares (maioria qualificada),
+independentemente de quais Titulares componham essa maioria e de qualquer
+vínculo, grupo, turma ou afinidade entre eles.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE, AVAILABILITY, RELIABILITY, OR NON-INFRINGEMENT.
+§ 1º A regra deste artigo aplica, de forma específica, o § 1º do art. 32 da
+Lei nº 9.610/1998, segundo o qual, havendo divergência entre coautores de obra
+indivisível, a decisão é tomada por maioria.
 
-Development and pre-release versions may contain defects and should be used
-with appropriate backup and verification procedures.
+§ 2º A concordância deverá ser expressa e por escrito, admitidos documento
+assinado à mão, assinatura eletrônica (Lei nº 14.063/2020), mensagem de
+correio eletrônico ou registro em ferramenta de versionamento que identifique
+o Titular.
 
+§ 3º O silêncio de um Titular não vale como concordância. O Titular consultado
+terá prazo de 15 (quinze) dias corridos para se manifestar; findo o prazo, a
+deliberação poderá ser decidida pelos demais, desde que atingido o mínimo de
+três concordâncias.
 
-11. LIMITATION OF LIABILITY
+§ 4º Toda Deliberação aprovada deverá ser registrada com a data, o assunto e a
+indicação de quais Titulares concordaram, e o registro será disponibilizado à
+Escola sempre que a deliberação a afetar.
 
-TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE PROJECT OWNER SHALL NOT
-BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR
-OTHER DAMAGES ARISING FROM THE USE OF, INABILITY TO USE, OR RELIANCE UPON
-ALLOCA+.
+§ 5º Enquanto o Titular for menor de idade, a sua manifestação será prestada
+com a assistência ou representação de seu responsável legal, quando exigida
+pela lei civil (arts. 3º, 4º, 1.634 e 1.690 do Código Civil).
 
-This includes, without limitation, loss of data, interruption of operations,
-incorrect records, equipment-management errors, or other consequences arising
-from the use of development or production versions of the software.
+§ 6º Correções urgentes de segurança poderão ser aplicadas por um Titular para
+proteger os dados e o funcionamento da Escola, devendo ser submetidas à
+ratificação dos demais na forma deste artigo, no prazo de 15 (quinze) dias.
+Não ratificada, a correção será revertida.
 
+Art. 10. Nenhum Titular, isoladamente, nem a Escola, nem Terceiro Interessado
+poderá praticar os atos do art. 8º sem a Deliberação dos Titulares.
 
-12. SECURITY
 
-Users must not attempt to bypass authentication, authorization, access
-controls, security policies, or other technical restrictions implemented by
-Aloca+.
+CAPÍTULO V — USO FORA DA ESCOLA BENEFICIÁRIA (A SER DECIDIDO)
 
-Credentials and privileged access must not be shared with unauthorized
-individuals.
+Art. 11. Esta Licença trata somente do uso do SOFTWARE pela Escola
+Beneficiária. Tudo o que envolver o SOFTWARE fora dela é matéria A SER
+DECIDIDA, caso a caso, por Deliberação dos Titulares, incluindo:
 
-Security vulnerabilities discovered during use or testing should be reported
-to the project owner or the institution's authorized technical personnel and
-must not be intentionally exploited.
+I – a venda, o licenciamento ou a cessão a outras escolas, a secretarias de
+educação, ao Governo ou a qualquer Terceiro Interessado;
 
+II – o uso gratuito ou de demonstração por outras escolas ou instituições;
 
-13. TERMINATION
+III – o preço, a forma de pagamento, a duração, o suporte, as condições de uso
+e a eventual divisão de valores;
 
-The rights granted under this license may be suspended or terminated if the
-software is used in violation of these terms.
+IV – a participação da Escola Beneficiária no acordo e eventuais benefícios a
+ela.
 
-An individual's authorization to use Aloca+ ends when that individual is no
-longer authorized by E.E. Amador e Catharina Saporito Augusto.
+§ 1º Nada nesta Licença concede, promete ou presume autorização para uso fora
+da Escola Beneficiária. Enquanto não houver Deliberação dos Titulares e acordo
+específico por escrito, esse uso é vedado.
 
-Upon termination of institutional authorization, unauthorized copies of the
-software must no longer be used.
+§ 2º As condições do inciso III e do inciso IV serão definidas no próprio
+acordo específico, quando e se os Titulares decidirem celebrá-lo. A Escola
+Beneficiária será ouvida previamente sempre que o acordo puder afetá-la, mas a
+decisão cabe aos Titulares, e a Escola não poderá negociar, autorizar ou
+firmar acordo em nome deles.
 
+§ 3º A contratação pelo Poder Público, se vier a ser decidida, observará a
+legislação de licitações e contratos administrativos (Lei nº 14.133/2021) e as
+normas orçamentárias aplicáveis.
 
-14. THIRD-PARTY COMPONENTS
+Art. 12. Qualquer decisão sobre uso fora da Escola Beneficiária deverá
+preservar, no mínimo:
 
-Aloca+ may incorporate or depend upon third-party software, libraries,
-services, or platforms.
+I – a continuidade do uso gratuito do SOFTWARE pela Escola Beneficiária, nas
+condições desta Licença;
 
-Such components remain subject to their respective licenses and terms.
+II – a preservação, a integridade e a portabilidade dos Dados da Escola;
 
-Nothing in this license modifies or replaces the licensing terms applicable
-to third-party components.
+III – a indicação de autoria do art. 2º, § 2º.
 
 
-15. NO PUBLIC LICENSE
+CAPÍTULO VI — PROTEÇÃO DE DADOS PESSOAIS (LGPD)
 
-Aloca+ is not released as open-source or public-domain software under this
-license.
+Art. 13. O tratamento de dados pessoais realizado por meio do SOFTWARE observará
+a Lei nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais — LGPD).
 
-Public availability of a repository, application package, documentation, or
-other project material does not waive any rights or convert this license into
-a public software license.
+§ 1º A Escola Beneficiária, como unidade do Poder Público, atua como
+controladora dos dados pessoais tratados no seu uso do SOFTWARE, decidindo
+sobre as finalidades do tratamento (art. 5º, VI, e arts. 23 a 30 da LGPD).
 
+§ 2º Os Titulares, quando acessarem dados pessoais para manutenção, suporte
+ou correção do SOFTWARE, atuarão como operadores, exclusivamente segundo as
+instruções da Escola e para essas finalidades (arts. 5º, VII, e 39 da LGPD),
+mantendo sigilo e não utilizando os dados para nenhum outro fim.
 
-16. ADDITIONAL AUTHORIZATION
+§ 3º Os provedores de infraestrutura (hospedagem do site e banco de dados)
+atuam como operadores ou suboperadores. A hospedagem de dados fora do Brasil
+caracteriza transferência internacional e deverá observar os arts. 33 a 36 da
+LGPD.
 
-Any use not expressly permitted by this license requires prior authorization
-from the project owner.
+§ 4º Os detalhes do tratamento, os direitos dos titulares dos dados e o canal
+de atendimento constam da Política de Privacidade exibida no próprio SOFTWARE.
 
-Any authorization granted to another institution or third party must be
-provided separately and does not modify the exclusive institutional scope of
-this license unless explicitly stated.
+§ 5º Incidentes de segurança que possam acarretar risco ou dano relevante
+aos titulares dos dados serão comunicados à Escola imediatamente, para que
+ela adote as providências do art. 48 da LGPD.
 
 
-17. ENTIRE LICENSE
+CAPÍTULO VII — GARANTIAS, RESPONSABILIDADE E SEGURANÇA
 
-This document defines the terms under which Aloca+ is licensed to
-E.E. Amador e Catharina Saporito Augusto.
+Art. 14. O SOFTWARE é fornecido no estado em que se encontra, como contribuição
+gratuita, sem garantia de funcionamento ininterrupto, de ausência de erros ou
+de adequação a finalidade específica. Versões identificadas como teste,
+alfa, beta, prévia ou desenvolvimento podem conter falhas.
 
-If any provision is found to be unenforceable, the remaining provisions shall
-continue to apply to the maximum extent permitted by applicable law.
+Art. 15. Por se tratar de contribuição gratuita, os Titulares respondem apenas
+por dolo, na forma do art. 392 do Código Civil. A Escola deverá manter
+procedimentos próprios de conferência do patrimônio e não deverá ter o
+SOFTWARE como único registro dos seus bens.
 
+Art. 16. É proibido a qualquer usuário contornar autenticação, permissões,
+controles de acesso ou travas do banco de dados, compartilhar credenciais ou
+explorar falhas de segurança. Vulnerabilidades encontradas devem ser
+comunicadas aos Titulares ou à direção da Escola, sem exploração.
 
-Aloca+
-Institutional Software License
-Version 1.0
-2026
 
-Licensed exclusively to:
-E.E. Amador e Catharina Saporito Augusto
+CAPÍTULO VIII — COMPONENTES DE TERCEIROS
 
-All rights reserved.
+Art. 17. O SOFTWARE utiliza bibliotecas e serviços de terceiros (por exemplo,
+geração e leitura de QR Code, leitura de texto, geração de PDF e planilhas,
+hospedagem e banco de dados), que permanecem sujeitos às suas próprias
+licenças e termos. Esta Licença não altera nem substitui tais licenças.
+
+
+CAPÍTULO IX — VIGÊNCIA E EXTINÇÃO
+
+Art. 18. Esta Licença vigora por prazo indeterminado, a partir da data
+indicada no seu cabeçalho.
+
+Art. 19. A Licença poderá ser extinta:
+
+I – por Deliberação dos Titulares, mediante aviso à Escola com antecedência
+mínima de 90 (noventa) dias, assegurada a exportação dos Dados da Escola;
+
+II – por iniciativa da Escola, a qualquer tempo, mediante comunicação aos
+Titulares;
+
+III – pelo descumprimento desta Licença pela Escola, após notificação por
+escrito e prazo de 30 (trinta) dias para correção.
+
+Parágrafo único. Extinta a Licença, cessa o direito de uso do SOFTWARE,
+preservados os Dados da Escola, que lhe serão entregues em formato aberto, e
+os deveres de sigilo e de proteção de dados pessoais.
+
+
+CAPÍTULO X — DISPOSIÇÕES GERAIS
+
+Art. 20. A disponibilidade pública do repositório, do site, de pacotes de
+instalação ou da documentação não torna o SOFTWARE de código aberto ou de
+domínio público, nem concede qualquer direito além dos expressamente
+previstos nesta Licença.
+
+Art. 21. A tolerância quanto ao descumprimento de qualquer cláusula não
+constitui renúncia nem novação.
+
+Art. 22. A nulidade de qualquer cláusula não prejudica as demais.
+
+Art. 23. Os casos omissos serão resolvidos por Deliberação dos Titulares,
+ouvida a Escola Beneficiária quando o assunto a afetar, sempre de acordo com
+a legislação brasileira.
+
+Art. 24. Fica eleito o foro da comarca da sede da Escola Beneficiária para
+dirimir as questões decorrentes desta Licença, com renúncia a qualquer outro,
+por mais privilegiado que seja, ressalvadas as regras de competência
+aplicáveis aos entes públicos.
+
+
+Os Quatro Titulares — alunos autores do Equipa
+E.E. Amador e Catharina Saporito Augusto — Escola Beneficiária

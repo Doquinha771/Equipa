@@ -6,9 +6,9 @@ window.EQUIPA_CONFIG = Object.freeze({
   // Este endereço também precisa estar em Supabase → Authentication →
   // URL Configuration (Site URL e Redirect URLs).
   siteUrl: "https://doquinha771.github.io/Equipa/",
-  legalTermsVersion: "2026.09.19",
-  privacyVersion: "2026.09.19",
-  controllerName: "Unidade escolar responsável pelo Equipa",
+  legalTermsVersion: "2026.12.01",
+  privacyVersion: "2026.12.01",
+  controllerName: "E.E. Amador e Catharina Saporito Augusto (rede estadual de ensino de São Paulo)",
   privacyContact: "Canal oficial da escola",
   supabaseProjectRef: "oxcfbsrukzfnzkivatsn",
   supabaseUrl: "https://oxcfbsrukzfnzkivatsn.supabase.co",
