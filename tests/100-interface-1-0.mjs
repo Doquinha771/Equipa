@@ -30,9 +30,9 @@ for (const m of ['find', 'checkout', 'return', 'audit', 'register']) assert(cam.
 for (const f of ['BarcodeDetector', 'jsQR', 'Tesseract', 'parseText', 'saveOne', 'findDevice', 'inDb']) assert.match(cam + app, new RegExp(f));
 assert(!/fetch\(|supabase\.storage/.test(cam), 'A câmera não envia imagens ao servidor');
 
-// Controle: comandas por urgência, visão Minhas/Todas, balcão, conferência e planilha.
+// Controle (1.4.0: seções por urgência): comandas por urgência, visão Minhas/Todas, balcão, conferência e planilha.
 for (const rpc of ['equipa_checkout_with_context', 'equipa_return_items', 'return_equipment', 'equipa_school_activity', 'cart_scan_catalog_v2', 'save_equipment_cart_v2']) assert.match(ctl, new RegExp(rpc));
-for (const f of ['col("late"', 'col("soon"', 'data-scope', 'openCounter', 'openCartAudit', 'Onde está agora', 'exportEquipments']) assert(ctl.includes(f), `Controle sem ${f}`);
+for (const f of ['"Atrasadas", cols.late', '"Vencem em até 1 h", cols.soon', 'data-scope', 'openCounter', 'openCartAudit', 'Onde está agora', 'exportEquipments']) assert(ctl.includes(f), `Controle sem ${f}`);
 
 // RPCs administrativas continuam paginadas/agregadas no servidor.
 for (const rpc of ['equipa_admin_user_page', 'equipa_admin_audit_page', 'equipa_admin_report_dashboard', 'remove_equipment']) assert.match(app, new RegExp(rpc));

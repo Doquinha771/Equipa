@@ -42,15 +42,23 @@ function tone(due) { const m = minutesTo(due); return m == null ? "ok" : m < 0 ?
 
 /* ---------- Painel (comandas) ---------- */
 let boardTimer = 0;
+/* Controle (1.4.0): uma linha de navegação e ações, quatro indicadores, uma linha
+ * de filtros e as comandas em seções por urgência (atrasadas → vencendo → no
+ * prazo), com "Recebidas hoje" ao lado. Mesma grade e mesmos cartões em tudo. */
 async function renderMoves(gen) {
   const s = state.moves;
-  s.scope ||= "all";
+  s.scope ||= "all"; s.layout ||= "board";
   clearInterval(boardTimer);
-  qs("#view").innerHTML = `<div class="toolbar">
-      <div class="segmented segmented-lg" role="tablist"><button type="button" role="tab" data-tab="now" class="${s.tab === "now" ? "on" : ""}">${icon("board", 17)}<span>Painel</span></button><button type="button" role="tab" data-tab="history" class="${s.tab === "history" ? "on" : ""}">${icon("clock", 17)}<span>Histórico</span></button></div>
-      <div class="toolbar-end">${state.profile?.role !== "student" ? `<button type="button" class="btn" id="mv-sheet">${icon("sheet", 18)}<span>Planilha</span></button>` : ""}<button type="button" class="btn" id="mv-back">${icon("back", 18)}<span>Receber</span></button><button type="button" class="btn btn-primary" id="mv-out">${icon("out", 18)}<span>Retirar</span></button></div></div>
-    <div class="toolbar"><label class="search">${icon("search", 18)}<input id="mv-q" type="search" value="${esc(s.q)}" placeholder="Pessoa, turma, local ou número" autocomplete="off"></label>
-      ${s.tab === "now" ? `<div class="segmented" role="group" aria-label="Como mostrar"><button type="button" data-layout="board" class="${s.layout !== "items" ? "on" : ""}" title="Comandas por urgência">${icon("board", 16)}<span>Comandas</span></button><button type="button" data-layout="items" class="${s.layout === "items" ? "on" : ""}" title="Cada computador retirado numa linha">${icon("list", 16)}<span>Por computador</span></button></div><div class="segmented" role="group" aria-label="Quais retiradas"><button type="button" data-scope="all" class="${s.scope === "all" ? "on" : ""}">Todas</button><button type="button" data-scope="mine" class="${s.scope === "mine" ? "on" : ""}">Minhas</button></div>` : `<div class="segmented" role="group">${[["", "Todos"], ["open", "Em aberto"], ["returned", "Devolvidos"]].map(([v, l]) => `<button type="button" data-h="${v}" class="${s.hStatus === v ? "on" : ""}">${l}</button>`).join("")}</div>`}</div>
+  const now = s.tab === "now";
+  qs("#view").innerHTML = `<div class="mv-head">
+      <div class="segmented segmented-lg" role="tablist"><button type="button" role="tab" data-tab="now" class="${now ? "on" : ""}">${icon("board", 17)}<span>Painel</span></button><button type="button" role="tab" data-tab="history" class="${!now ? "on" : ""}">${icon("clock", 17)}<span>Histórico</span></button></div>
+      <div class="mv-actions">${state.profile?.role !== "student" ? `<button type="button" class="btn btn-ghost" id="mv-sheet">${icon("sheet", 18)}<span>Planilha</span></button>` : ""}<button type="button" class="btn" id="mv-back">${icon("back", 18)}<span>Receber</span></button><button type="button" class="btn btn-primary" id="mv-out">${icon("out", 18)}<span>Retirar</span></button></div>
+    </div>
+    ${now ? `<section class="kpis kpis-4" id="mv-kpis"></section>` : ""}
+    <div class="mv-filters"><label class="search">${icon("search", 18)}<input id="mv-q" type="search" value="${esc(s.q)}" placeholder="Pessoa, turma, local ou número" autocomplete="off"></label>
+      ${now ? `<div class="segmented" role="group" aria-label="Como mostrar"><button type="button" data-layout="board" class="${s.layout !== "items" ? "on" : ""}">${icon("board", 16)}<span>Comandas</span></button><button type="button" data-layout="items" class="${s.layout === "items" ? "on" : ""}">${icon("list", 16)}<span>Por computador</span></button></div>
+        <div class="segmented" role="group" aria-label="Quais retiradas"><button type="button" data-scope="all" class="${s.scope === "all" ? "on" : ""}">Todas</button><button type="button" data-scope="mine" class="${s.scope === "mine" ? "on" : ""}">Minhas</button></div>`
+      : `<div class="segmented" role="group">${[["", "Todos"], ["open", "Em aberto"], ["returned", "Devolvidos"]].map(([v, l]) => `<button type="button" data-h="${v}" class="${s.hStatus === v ? "on" : ""}">${l}</button>`).join("")}</div>`}</div>
     <div id="mv-body">${loadingState()}</div>`;
   qsa("[data-tab]").forEach(b => b.addEventListener("click", () => { s.tab = b.dataset.tab; renderMoves(++viewGen); }));
   qsa("[data-scope]").forEach(b => b.addEventListener("click", () => { s.scope = b.dataset.scope; qsa("[data-scope]").forEach(x => x.classList.toggle("on", x === b)); paint(); }));
@@ -61,7 +69,7 @@ async function renderMoves(gen) {
   qs("#mv-sheet")?.addEventListener("click", exportEquipments);
   let paint = () => {};
   let t; qs("#mv-q").addEventListener("input", e => { clearTimeout(t); t = setTimeout(() => { s.q = e.target.value; paint(); }, 180); });
-  if (s.tab === "history") return renderHistory(gen, p => { paint = p; });
+  if (!now) return renderHistory(gen, p => { paint = p; });
 
   const me = state.session?.user?.id;
   let ws = [], occ = [], done = [], devices = [];
@@ -82,36 +90,24 @@ async function renderMoves(gen) {
   }
   const readonly = [...others.values()].map(x => ({ ...x, items: x.items.sort((a, b) => numSort(a.code, b.code)) }));
 
-  paint = () => {
-    const filter = list => smartFilter(list, s.q, tk => [tk.name, tk.place, ...tk.items.map(i => i.code)]);
-    const mineOnly = s.scope === "mine";
-    const live = filter(mineOnly ? tickets.filter(tk => tk.mine) : tickets);
-    const ro = mineOnly ? [] : filter(readonly);
-    const cols = { late: [], soon: [], ok: [] };
-    live.forEach(tk => cols[tone(tk.due)].push(tk));
-    Object.values(cols).forEach(c => c.sort((a, b) => new Date(a.due || 8.64e15) - new Date(b.due || 8.64e15)));
-    const doneList = smartFilter(done.filter(w => !mineOnly || w.requested_by === me), s.q, w => [w.custodian_name, w.responsible_name, w.class_name, ...(w.withdrawal_items || []).map(i => i.equipments?.code)]);
-    const outCount = live.reduce((n, tk) => n + tk.items.length, 0) + ro.reduce((n, tk) => n + tk.items.length, 0);
-    setTitle("Controle", `${outCount} equipamento${outCount === 1 ? "" : "s"} fora agora`);
-    const col = (key, title, list, extra = "") => `<section class="lane lane-${key}"><header class="lane-head"><span class="lane-dot"></span><h2>${title}</h2><b>${list.length + (key === "ok" ? ro.length : 0)}</b></header><div class="lane-body">${list.map(ticketHtml).join("")}${extra}${!list.length && !extra ? `<p class="lane-empty">${key === "late" ? "Nenhum atraso." : key === "soon" ? "Nada vencendo agora." : "Nenhuma retirada."}</p>` : ""}</div></section>`;
-    qs("#mv-body").innerHTML = `<div class="board-sum">
-        <div><b>${outCount}</b><span>fora agora</span></div><div><b>${live.length + ro.length}</b><span>${live.length + ro.length === 1 ? "comanda" : "comandas"}</span></div>
-        <div class="${cols.late.length ? "is-late" : ""}"><b>${cols.late.length}</b><span>${cols.late.length === 1 ? "atrasada" : "atrasadas"}</span></div><div><b>${doneList.length}</b><span>recebidas hoje</span></div></div>
-      ${!isAdmin() && !mineOnly && ro.length ? `<p class="hint">${icon("info", 14)} Comandas de outras pessoas mostram só quem está com cada número. Prazo, turma e local ficam visíveis para quem registrou e para a coordenação.</p>` : ""}
-      ${s.layout === "items" ? itemsHtml(live, ro) : `<div class="board">
-        ${col("late", "Atrasadas", cols.late)}
-        ${col("soon", "Vencem em até 1 h", cols.soon)}
-        ${col("ok", "No prazo", cols.ok, ro.map(ticketHtml).join(""))}
-        <section class="lane lane-done"><header class="lane-head"><span class="lane-dot"></span><h2>Recebidas hoje</h2><b>${doneList.length}</b></header><div class="lane-body">${doneList.map(w => `<button type="button" class="ticket t-done" data-w="${esc(w.id)}"><header class="t-top"><span class="t-no">#${esc(w.id)}</span><span class="t-time">${esc(hhmm(w.returned_at))}</span></header><div class="t-who"><b>${esc(w.custodian_name || w.responsible_name || "—")}</b><small>${esc([w.class_name, w.destination].filter(Boolean).join(" · "))}</small></div><div class="t-items">${(w.withdrawal_items || []).map(i => `<span class="t-item">${icon("laptop", 13)}${esc(i.equipments?.code || "?")}</span>`).join("")}</div></button>`).join("") || `<p class="lane-empty">Nada recebido hoje.</p>`}</div></section>
-      </div>`}`;
-    qsa("[data-out-dev]").forEach(b => {
-      b.addEventListener("click", e => { if (e.target.closest("[data-receive],[data-w-open]")) return; openDevice(b.dataset.outDev); });
-      b.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === b) openDevice(b.dataset.outDev); });
-    });
-    qsa("[data-w-open]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); openWithdrawal(b.dataset.wOpen); }));
-    qsa("[data-w]").forEach(b => b.addEventListener("click", e => { if (e.target.closest("[data-receive]")) return; openWithdrawal(b.dataset.w); }));
-    qsa("[data-receive]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); openWithdrawal(b.dataset.receive, { receiveAll: true }); }));
-    qsa("[data-ro]").forEach(b => b.addEventListener("click", () => { const tk = ro[Number(b.dataset.ro)]; if (tk) openReadonlyTicket(tk); }));
+  /** Quanto do prazo já foi usado (0–100), para a barra da comanda. */
+  const usedPct = tk => { if (!tk.due || !tk.start) return null; const a = new Date(tk.start).getTime(), b = new Date(tk.due).getTime(); return b > a ? Math.max(0, Math.min(100, Math.round((Date.now() - a) * 100 / (b - a)))) : 100; };
+  const dueLine = tk => { if (!tk.due) return "Sem prazo"; const m = minutesTo(tk.due); return `${m < 0 ? "Atrasada" : "Até"} ${hhmm(tk.due)}${dayLabel(tk.due) !== "hoje" ? ` ${dayLabel(tk.due)}` : ""} · ${m < 0 ? "há" : "em"} ${span(m)}`; };
+  const chips = items => `<div class="t-items">${items.slice(0, 12).map(i => `<span class="t-item" title="${esc(i.model || "")}">${esc(i.code)}</span>`).join("")}${items.length > 12 ? `<span class="t-item">+${items.length - 12}</span>` : ""}</div>`;
+  const ticketHtml = tk => {
+    if (tk.readonly) {
+      return `<button type="button" class="tk tk-other" data-ro="${readonly.indexOf(tk)}">
+        <header class="tk-head"><span class="tk-name"><b>${esc(tk.name)}</b><small>${tk.role ? esc(roleLabel(tk.role)) : "Outra pessoa"}${tk.declared ? " · declarado" : ""}</small></span><span class="tk-count">${tk.items.length}</span></header>
+        ${chips(tk.items)}<footer class="tk-foot"><span class="tk-due">${icon("user", 14)}Registrada por outra conta</span></footer></button>`;
+    }
+    const tn = tone(tk.due), p = usedPct(tk);
+    return `<article class="tk tk-${tn}" data-w="${esc(tk.id)}" tabindex="0" role="button" aria-label="Comanda ${esc(tk.id)} de ${esc(tk.name)}">
+      <header class="tk-head"><span class="tk-name"><b>${esc(tk.name)}</b><small>${[tk.role ? roleLabel(tk.role) : "", tk.place].filter(Boolean).map(esc).join(" · ") || "Sem turma ou local"}</small></span>
+        <span class="tk-meta"><span class="tk-tag">${{ late: "Atrasada", soon: "Vence logo", ok: "No prazo" }[tn]}</span>${tk.mine ? `<span class="t-mine">minha</span>` : ""}<span class="tk-id">#${esc(tk.id)}</span></span></header>
+      ${chips(tk.items)}
+      <div class="tk-progress"><span class="t-bar"><i style="width:${p ?? 0}%"></i></span><span class="tk-since" data-since="${esc(tk.start || "")}">${tk.start ? `saiu há ${span(Math.round((Date.now() - new Date(tk.start)) / 60000))}` : ""}</span></div>
+      <footer class="tk-foot"><span class="tk-due">${icon("clock", 14)}${esc(dueLine(tk))}</span><button type="button" class="btn btn-sm ${tn === "late" ? "btn-danger" : "btn-primary"}" data-receive="${esc(tk.id)}">${icon("back", 15)}Receber</button></footer>
+    </article>`;
   };
   /* Cada computador fora numa linha: número grande, modelo, com quem, onde, há quanto tempo e prazo. */
   const itemsHtml = (live, ro) => {
@@ -135,21 +131,46 @@ async function renderMoves(gen) {
       </div>`).join("")}
     </section>`;
   };
-  /** Quanto do prazo já foi usado (0–100), para a barra da comanda. */
-  const usedPct = tk => { if (!tk.due || !tk.start) return null; const a = new Date(tk.start).getTime(), b = new Date(tk.due).getTime(); return b > a ? Math.max(0, Math.min(100, Math.round((Date.now() - a) * 100 / (b - a)))) : 100; };
-  const ticketHtml = tk => {
-    if (tk.readonly) {
-      const i = readonly.indexOf(tk);
-      return `<button type="button" class="ticket t-other" data-ro="${i}"><header class="t-top"><span class="t-no">${icon("user", 14)}</span><span class="t-time">em uso</span></header><div class="t-who"><b>${esc(tk.name)}</b><small>${tk.role ? esc(roleLabel(tk.role)) : "Outra pessoa"}${tk.declared ? " · declarado" : ""}</small></div><div class="t-items">${tk.items.map(i => `<span class="t-item">${icon("laptop", 13)}${esc(i.code)}</span>`).join("")}</div></button>`;
-    }
-    const m = minutesTo(tk.due), late = m != null && m < 0;
-    return `<article class="ticket t-${tone(tk.due)}" data-w="${esc(tk.id)}" tabindex="0" role="button" aria-label="Comanda ${esc(tk.id)} de ${esc(tk.name)}">
-      <header class="t-top"><span class="t-no">#${esc(tk.id)}</span>${tk.mine ? `<span class="t-mine">minha</span>` : ""}<span class="t-time" data-since="${esc(tk.start || "")}">${tk.start ? span(Math.round((Date.now() - new Date(tk.start)) / 60000)) : ""}</span></header>
-      <div class="t-who"><b>${esc(tk.name)}</b><small>${[tk.role ? roleLabel(tk.role) : "", tk.declared ? "declarado" : "", tk.place].filter(Boolean).map(esc).join(" · ")}</small></div>
-      <div class="t-items">${tk.items.map(i => `<span class="t-item" title="${esc(i.model || "")}">${icon("laptop", 13)}${esc(i.code)}</span>`).join("")}</div>
-      ${usedPct(tk) == null ? "" : `<div class="t-bar" role="img" aria-label="${usedPct(tk)}% do prazo usado"><i style="width:${usedPct(tk)}%"></i></div>`}
-      <footer class="t-foot"><span class="t-due" data-due="${esc(tk.due || "")}">${tk.due ? `${late ? "Atrasada" : "Até"} ${esc(hhmm(tk.due))}${dayLabel(tk.due) !== "hoje" ? ` ${esc(dayLabel(tk.due))}` : ""} · ${late ? "há" : "em"} ${span(m)}` : "Sem prazo"}</span><button type="button" class="btn btn-sm ${late ? "btn-danger" : "btn-primary"}" data-receive="${esc(tk.id)}">${icon("back", 15)}Receber</button></footer>
-    </article>`;
+
+  paint = () => {
+    const filter = list => smartFilter(list, s.q, tk => [tk.name, tk.place, ...tk.items.map(i => i.code)]);
+    const mineOnly = s.scope === "mine";
+    const live = filter(mineOnly ? tickets.filter(tk => tk.mine) : tickets);
+    const ro = mineOnly ? [] : filter(readonly);
+    const cols = { late: [], soon: [], ok: [] };
+    live.forEach(tk => cols[tone(tk.due)].push(tk));
+    Object.values(cols).forEach(c => c.sort((a, b) => new Date(a.due || 8.64e15) - new Date(b.due || 8.64e15)));
+    const doneList = smartFilter(done.filter(w => !mineOnly || w.requested_by === me), s.q, w => [w.custodian_name, w.responsible_name, w.class_name, ...(w.withdrawal_items || []).map(i => i.equipments?.code)]);
+    const outCount = live.reduce((n, tk) => n + tk.items.length, 0) + ro.reduce((n, tk) => n + tk.items.length, 0);
+    setTitle("Controle", `${outCount} equipamento${outCount === 1 ? "" : "s"} fora agora`);
+    const kpi = (key, n, label, sub, ic) => `<div class="kpi kpi-${key} ${key === "overdue" && n ? "alert" : ""}"><span class="kpi-top"><span class="kpi-ic">${icon(ic, 18)}</span><span class="kpi-label">${label}</span></span><b>${n}</b><small>${sub}</small></div>`;
+    qs("#mv-kpis").innerHTML = kpi("in_use", outCount, "Fora agora", "equipamentos com alguém", "laptop")
+      + kpi("total", live.length + ro.length, "Comandas", "abertas agora", "board")
+      + kpi("overdue", cols.late.length, "Atrasadas", cols.late.length ? "cobrar devolução" : "tudo no prazo", "clock")
+      + kpi("available", doneList.length, "Recebidas hoje", "comandas encerradas", "back");
+    const doneHtml = `<aside class="card mv-done"><header class="card-head"><h2>Recebidas hoje</h2><span class="count">${doneList.length}</span></header>
+      ${doneList.length ? `<div class="rows">${doneList.map(w => `<button type="button" class="row done-row" data-w="${esc(w.id)}"><span class="done-time">${esc(hhmm(w.returned_at))}</span><span class="row-main"><b>${esc(w.custodian_name || w.responsible_name || "—")}</b><small>${(w.withdrawal_items || []).map(i => esc(i.equipments?.code || "?")).join(", ")}</small></span></button>`).join("")}</div>` : `<p class="lane-empty">Nada recebido hoje.</p>`}</aside>`;
+    /* Uma grade só, ordenada por urgência; os chips filtram e mostram quantas há em cada faixa. */
+    const URG = [["", "Todas", live.length + ro.length], ["late", "Atrasadas", cols.late.length], ["soon", "Vencem em até 1 h", cols.soon.length], ["ok", "No prazo", cols.ok.length], ...(ro.length ? [["other", "Com outras pessoas", ro.length]] : [])];
+    if (!URG.some(([k]) => k === s.urg)) s.urg = "";
+    const section = (key) => key === "other" ? ro : cols[key];
+    const ordered = s.urg ? section(s.urg) : [...cols.late, ...cols.soon, ...cols.ok, ...ro];
+    const boardHtml = `<div class="chips mv-urg" role="group" aria-label="Urgência">${URG.map(([k, l, n]) => `<button type="button" class="chip ${s.urg === k ? "on" : ""} ${k ? `chip-urg u-${k}` : ""}" data-urg="${k}">${k ? `<span class="lane-dot"></span>` : ""}${l}<b>${n}</b></button>`).join("")}</div>
+      ${ordered.length ? `<div class="tk-grid">${ordered.map(ticketHtml).join("")}</div>` : `<div class="card">${emptyState(live.length + ro.length ? "Nenhuma comanda nesta faixa." : "Nenhuma comanda aberta", s.q ? "Nada com essa busca." : "Quando alguém retirar, a comanda aparece aqui.", "check")}</div>`}`;
+    qs("#mv-body").innerHTML = `${!isAdmin() && !mineOnly && ro.length ? `<p class="hint">${icon("info", 14)} Comandas de outras pessoas mostram só quem está com cada número. Prazo, turma e local ficam visíveis para quem registrou e para a coordenação.</p>` : ""}
+      ${s.layout === "items" ? itemsHtml(live, ro) : `<div class="mv-layout"><div class="mv-main">${boardHtml}</div>${doneHtml}</div>`}`;
+    qsa("[data-out-dev]").forEach(b => {
+      b.addEventListener("click", e => { if (e.target.closest("[data-receive],[data-w-open]")) return; openDevice(b.dataset.outDev); });
+      b.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === b) openDevice(b.dataset.outDev); });
+    });
+    qsa("[data-w-open]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); openWithdrawal(b.dataset.wOpen); }));
+    qsa("[data-w]").forEach(b => {
+      b.addEventListener("click", e => { if (e.target.closest("[data-receive]")) return; openWithdrawal(b.dataset.w); });
+      b.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === b) openWithdrawal(b.dataset.w); });
+    });
+    qsa("[data-receive]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); openWithdrawal(b.dataset.receive, { receiveAll: true }); }));
+    qsa("[data-ro]").forEach(b => b.addEventListener("click", () => { const tk = ro[Number(b.dataset.ro)]; if (tk) openReadonlyTicket(tk); }));
+    qsa("[data-urg]").forEach(b => b.addEventListener("click", () => { s.urg = b.dataset.urg; paint(); }));
   };
   paint();
   // Relógios das comandas andam sozinhos; os dados recarregam a cada minuto.
@@ -157,7 +178,7 @@ async function renderMoves(gen) {
   boardTimer = setInterval(() => {
     if (!alive(gen) || state.view !== "moves" || state.moves.tab !== "now") return clearInterval(boardTimer);
     if (++ticks % 2 === 0 && !qs(".overlay")) return renderMoves(++viewGen);
-    qsa("[data-since]").forEach(el => { if (el.dataset.since) el.textContent = span(Math.round((Date.now() - new Date(el.dataset.since)) / 60000)); });
+    qsa("[data-since]").forEach(el => { if (el.dataset.since) el.textContent = `saiu há ${span(Math.round((Date.now() - new Date(el.dataset.since)) / 60000))}`; });
   }, 30000);
 }
 function openReadonlyTicket(tk) {
@@ -171,9 +192,16 @@ async function renderHistory(gen, setPaint) {
   if (!alive(gen)) return;
   if (error) { qs("#mv-body").innerHTML = emptyState("Erro ao carregar histórico.", errText(error), "warn"); return; }
   setTitle("Controle", "Histórico de retiradas e devoluções");
+  /* Agrupado por dia, colunas fixas: hora · equipamento · pessoa · turma/local · situação. */
   const paint = () => {
     const rows = smartFilter(data || [], s.q, x => [x.code, x.label, x.model, x.class_name, x.destination, x.student_name, x.responsible_name, statusLabel(x.status)]).slice(0, 400);
-    qs("#mv-body").innerHTML = rows.length ? `<section class="card"><div class="rows">${rows.map(x => `<div class="row"><span class="row-ic s-${x.status === "returned" ? "available" : "in_use"}">${icon(x.status === "returned" ? "back" : "out", 16)}</span><span class="row-main"><b>Nº ${esc(x.code || x.label || "?")}${x.model ? ` · ${esc(x.model)}` : ""}</b><small>${esc(x.student_name || x.responsible_name || "Sem responsável")}${[x.class_name, x.destination].filter(Boolean).length ? ` · ${esc([x.class_name, x.destination].filter(Boolean).join(" · "))}` : ""}</small></span><span class="row-side">${esc(dt(x.returned_at || x.withdrawn_at))}</span></div>`).join("")}</div></section>` : emptyState("Nada encontrado.", s.q ? "Tente outro nome, número ou turma." : "As movimentações aparecem aqui.", "clock");
+    if (!rows.length) { qs("#mv-body").innerHTML = `<div class="card">${emptyState("Nada encontrado.", s.q ? "Tente outro nome, número ou turma." : "As movimentações aparecem aqui.", "clock")}</div>`; return; }
+    const days = new Map();
+    rows.forEach(x => { const when = x.returned_at || x.withdrawn_at, k = when ? new Date(when).toDateString() : ""; if (!days.has(k)) days.set(k, { when, list: [] }); days.get(k).list.push(x); });
+    qs("#mv-body").innerHTML = `<section class="card hist-table"><div class="hist-row hist-head" aria-hidden="true"><span>Hora</span><span>Equipamento</span><span>Pessoa</span><span>Turma · local</span><span>Situação</span></div>
+      ${[...days.values()].map(d => `<div class="hist-day">${d.when ? `${esc(dayLabel(d.when) === "hoje" ? "Hoje" : dayLabel(d.when) === "amanhã" ? dateOnly(d.when) : (t => t.charAt(0).toUpperCase() + t.slice(1))(new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long" }).format(new Date(d.when))))}` : "Sem data"}<b>${d.list.length}</b></div>
+        ${d.list.map(x => { const back = x.status === "returned"; return `<div class="hist-row"><span class="hist-time">${esc(hhmm(x.returned_at || x.withdrawn_at))}</span><span class="hist-eq"><b>Nº ${esc(x.code || x.label || "?")}</b><small>${esc(x.model || "")}</small></span><span class="hist-who">${esc(x.student_name || x.responsible_name || "Sem responsável")}</span><span class="hist-place">${esc([x.class_name, x.destination].filter(Boolean).join(" · ") || "—")}</span><span>${pill(back ? "available" : "in_use", back ? "Devolvido" : "Retirado")}</span></div>`; }).join("")}`).join("")}
+    </section>`;
   };
   setPaint(paint); paint();
 }

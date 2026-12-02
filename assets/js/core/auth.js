@@ -14,9 +14,16 @@ function bindPasswordToggles(root) {
     b.innerHTML = icon(show ? "eye" : "eye-off", 18); input.focus({ preventScroll: true });
   }));
 }
-/* Fundo animado do login: grade discreta com traços de luz correndo pelas linhas.
- * Só CSS (sem canvas nem timers); some com "reduzir movimento". */
-const authLines = (extra = "") => `<div class="auth-lines ${extra}" aria-hidden="true">${"<i></i>".repeat(6)}${'<i class="v"></i>'.repeat(4)}</div>`;
+/* Fundo animado do login: curvas suaves (splines) atravessando a tela, com um
+ * brilho correndo por cada uma — estilo sites de tecnologia. Só SVG + CSS (sem
+ * canvas nem timers); fica parado com "reduzir movimento". */
+const AUTH_SPLINES = Array.from({ length: 7 }, (_, i) => {
+  const y = 90 + i * 105, a = i % 2 ? -1 : 1, k = 60 + (i % 3) * 35;
+  return `M-80 ${y} C 260 ${y - a * k}, 520 ${y + a * (k + 70)}, 820 ${y + a * 10} S 1160 ${y - a * k}, 1300 ${y + a * 30}`;
+});
+const authLines = (extra = "") => `<div class="auth-lines ${extra}" aria-hidden="true"><svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+  ${AUTH_SPLINES.map((d, i) => `<g class="sp" style="--i:${i}"><path class="sp-base" d="${d}"/><path class="sp-glow" d="${d}" pathLength="1000"/></g>`).join("")}
+  ${[[180, 190], [520, 300], [860, 470], [300, 610], [1010, 210]].map(([x, y], i) => `<circle class="sp-node" cx="${x}" cy="${y}" r="3" style="--i:${i}"/>`).join("")}</svg></div>`;
 function authFrame(inner) {
   return `<main class="auth">
     <section class="auth-art" aria-hidden="true">
