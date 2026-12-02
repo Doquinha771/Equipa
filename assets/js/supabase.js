@@ -318,6 +318,8 @@ class QueryBuilder {
   }
   insert(value) { this.method = "POST"; this.body = value; return this; }
   update(value) { this.method = "PATCH"; this.body = value; return this; }
+  /** Insere ou atualiza (PostgREST: Prefer resolution=merge-duplicates + on_conflict). */
+  upsert(value, options = {}) { this.method = "POST"; this.body = value; this.upsertConflict = options?.onConflict || ""; this.isUpsert = true; return this; }
   delete() { this.method = "DELETE"; return this; }
   eq(column, value) { this.filters.push([column, `eq.${formatFilterValue(value)}`]); return this; }
   ilike(column, value) { this.filters.push([column, `ilike.${formatFilterValue(value)}`]); return this; }
@@ -354,6 +356,7 @@ class QueryBuilder {
       if (this.orders.length) params.set("order", this.orders.join(","));
       if (this.limitValue !== null) params.set("limit", String(this.limitValue));
       if (this.offsetValue !== null) params.set("offset", String(this.offsetValue));
+      if (this.isUpsert && this.upsertConflict) params.set("on_conflict", this.upsertConflict);
 
       const headers = {
         ...authHeaders(),
@@ -362,6 +365,7 @@ class QueryBuilder {
       const prefer = [];
       if (this.countMode) prefer.push(`count=${this.countMode}`);
       if (["POST", "PATCH", "DELETE"].includes(this.method)) prefer.push("return=representation");
+      if (this.isUpsert) prefer.push("resolution=merge-duplicates");
       if (prefer.length) headers.Prefer = prefer.join(",");
       if (this.body !== undefined) headers["Content-Type"] = "application/json";
 

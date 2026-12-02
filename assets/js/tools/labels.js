@@ -192,7 +192,7 @@ const EquipaLabels = (() => {
             <select id="lb-cart"><option value="">Todos os carrinhos</option><option value="__none">Sem carrinho</option>${map.carts.map(c => `<option>${esc(cartName(c))}</option>`).join("")}</select>
             ${locs.length ? `<select id="lb-loc"><option value="">Todos os locais</option>${locs.map(x => `<option>${esc(x)}</option>`).join("")}</select>` : ""}</div>
           <form class="lb-range" id="lb-range-form" autocomplete="off"><label class="search">${icon("select", 18)}<input id="lb-range" placeholder="Marcar por intervalo: 1-30, 45, CB-1-CB-12"></label><button class="btn" type="submit">Marcar</button></form>
-          <div class="row-between"><span class="hint">${icon("select", 14)} Clique para marcar · <b>Shift</b>+clique marca o intervalo · arraste o cursor para marcar vários.</span><span class="row-wrap"><button class="btn btn-sm" type="button" id="lb-all">Marcar visíveis</button><button class="btn btn-sm btn-ghost" type="button" id="lb-none">Limpar</button></span></div>
+          <div class="row-between"><span class="hint">${icon("select", 14)}<span>Clique para marcar · <b>Shift</b>+clique marca o intervalo · arraste o cursor para marcar vários.</span></span><span class="row-wrap"><button class="btn btn-sm" type="button" id="lb-all">Marcar visíveis</button><button class="btn btn-sm btn-ghost" type="button" id="lb-none">Limpar</button></span></div>
           <div class="lb-slots" id="lb-slots" tabindex="0" aria-label="Equipamentos para etiqueta"></div>
         </section>
         <aside class="lb-side">

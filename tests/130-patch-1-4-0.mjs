@@ -66,6 +66,19 @@ for (const t of ['equipa_invoices', 'equipa_equipment_docs', 'equipa_cart_docs']
 assert.match(sqlNf, /equipa_units_admin_guard before insert or update or delete on public\.equipment_units/);
 assert.match(sqlNf, /equipa_carts_admin_guard/);
 assert.match(sqlNf, /'code', 'variant_id', 'serial_number'/, 'Retirada/devolução (situação) continua livre; cadastro não');
+// Cadastro de nota em etapas (igual aos outros cadastros)
+assert.match(inv, /async function openInvoiceWizard/, 'Cadastro de nota em etapas');
+for (const st of ['"read", "Ler a nota"', '"data", "Dados"', '"items", "O que veio"', '"check", "Conferir"']) assert(inv.includes(st), 'Etapa ausente: ' + st);
+assert.match(inv, /scanInvoice\(\{ onKey/, 'Scanner devolve a chave para o cadastro');
+assert.match(client, /upsert\(value, options = \{\}\)/, 'Cliente tem upsert (vínculo de NF/garantia)');
+assert.match(client, /resolution=merge-duplicates/);
+// Várias notas de uma vez + PC de cada nota na ordem + Armário por PC
+assert.match(inv, /function parseNfeXml/, 'Lê o XML da NF-e');
+assert.match(inv, /async function openInvoiceBatch/, 'Cadastro em lote');
+assert.match(inv, /continuous: true/, 'Scanner em sequência');
+assert.match(inv, /Distribuir em ordem/, 'Distribui um PC por nota, na ordem');
+assert.match(inv, /const nextRow = \(\) =>/, 'Clique no PC vai para a próxima nota sem PC');
+assert.match(inv, /Armário por PC/, 'Subaba Armário');
 // Controle com muitos retirados: lista por computador em blocos
 assert.match(control, /itemsLimit/);
 console.log('Patch Notes 1.4.0 — aprovada.');

@@ -397,13 +397,13 @@ function expandCodes(text) {
 }
 /** Inverso de expandCodes, para mostrar "1-30" em vez de 30 números. */
 function compactCodes(codes) {
-  const parsed = codes.map(c => { const m = String(c).match(/^(.*?)(\d+)$/); return m ? { p: m[1], n: Number(m[2]), w: m[2].length, raw: c } : { raw: c }; }).sort((a, b) => numSort(a.raw, b.raw));
+  const parsed = codes.map(c => { const m = String(c).match(/^(.*?)(\d+)$/); return m ? { p: m[1], n: Number(m[2]), w: m[2].length, pad: m[2].length > 1 && m[2][0] === "0", raw: c } : { raw: c }; }).sort((a, b) => numSort(a.raw, b.raw));
   const out = []; let run = null;
   const flush = () => { if (!run) return; out.push(run.a === run.b ? run.first : `${run.first}-${run.last}`); run = null; };
   for (const x of parsed) {
     if (x.n == null) { flush(); out.push(x.raw); continue; }
-    if (run && run.p === x.p && run.w === x.w && x.n === run.b + 1) { run.b = x.n; run.last = x.raw; }
-    else { flush(); run = { p: x.p, w: x.w, a: x.n, b: x.n, first: x.raw, last: x.raw }; }
+    if (run && run.p === x.p && (run.w === x.w || (!run.pad && !x.pad)) && x.n === run.b + 1) { run.b = x.n; run.last = x.raw; }
+    else { flush(); run = { p: x.p, w: x.w, pad: x.pad, a: x.n, b: x.n, first: x.raw, last: x.raw }; }
   }
   flush(); return out.join(", ");
 }

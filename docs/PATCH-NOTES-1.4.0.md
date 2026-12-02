@@ -44,6 +44,21 @@
   CNPJ e mês. Ao ler, vai direto para a aba Notas fiscais com a nota aberta. Sem
   leitura automática, dá para fotografar os números da chave ou digitar. Também
   aparece como modo **Nota fiscal** na câmera (administração).
+- **Cadastrar nota em etapas** (igual aos outros cadastros): 1. Ler a nota
+  (escanear, digitar a chave ou preencher à mão) → 2. Dados (o nome do emitente vem
+  sozinho pelo CNPJ já usado; atalhos de garantia de 1, 2 ou 3 anos) → 3. O que veio
+  (marcar equipamentos com clique, arrasto, Shift ou intervalo, e os carrinhos) →
+  4. Conferir e salvar. No fim, "Cadastrar outra nota" para seguir no lote.
+- **Várias notas de uma vez:** junte as notas escaneando em sequência (a câmera
+  fica aberta e cada leitura entra na lista), soltando os arquivos **XML** das notas
+  (já vem emitente, CNPJ, data, valor e produtos) ou colando as chaves. Tudo aparece
+  numa tabela editável; "Aplicar a todas" coloca garantia de 1/2/3 anos ou o emitente.
+  **De qual PC é cada nota:** clique nos computadores na ordem das notas (cada clique
+  vai para a próxima nota) ou digite `1-30` e distribua um PC por nota. Um clique
+  salva todas; notas já cadastradas são puladas.
+- **Armário por PC** (subaba em Notas fiscais): cada computador como uma gaveta, com
+  a nota guardada e a situação da garantia; filtros com nota, sem nota, vencendo e
+  vencida. Clicar abre a nota (ou a ficha do PC, se ainda não tiver nota).
 - **Equipamentos:** campos de nota fiscal e vencimento da garantia (o nº de série já
   existia), na ficha, na edição e na edição em grupo (uma nota vale para o lote todo).
 - **Carrinhos (plataformas):** nota fiscal, nº de série e vencimento da garantia.
