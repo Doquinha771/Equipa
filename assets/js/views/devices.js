@@ -192,6 +192,8 @@ async function openDevice(id) {
       try { const ws = await loadOpenWithdrawals(); const w = ws.find(w => w.pending.some(i => String(i.equipment_id) === String(e.id))); if (w) holder = w; } catch {}
     }
   }
+  // Nota fiscal e garantia (só administração enxerga).
+  try { e.doc = await EquipaDocs.equipmentDoc(e.id); } catch {}
   if (!m.isConnected) return;
   paintDeviceSheet(m, e, holder);
 }
@@ -200,7 +202,7 @@ function paintDeviceSheet(m, e, holder) {
   const late = holder?.due_at && new Date(holder.due_at).getTime() < Date.now();
   const st = e.status === "in_use" && late ? "overdue" : e.status;
   const specs = [e.operating_system, e.processor, e.ram_gb ? `${e.ram_gb} GB RAM` : "", e.storage_gb ? `${e.storage_gb} GB` : ""].filter(Boolean).join(" · ");
-  const info = [["Modelo", [e.brand !== "Não informado" ? e.brand : "", e.model].filter(Boolean).join(" ")], ["Tipo", schoolGroupLabel(e.school_group)], ["Local", e.location_text], ["Patrimônio", e.asset_tag], ["Nº de série", e.serial_number], ["Nome", e.label], ["Plataforma e configuração", specs], ...EquipaSettings.describe(e.specs), ["Observações", e.notes], ["Atualizado", dt(e.updated_at)]].filter(([, v]) => v && v !== "—" || false);
+  const info = [["Modelo", [e.brand !== "Não informado" ? e.brand : "", e.model].filter(Boolean).join(" ")], ["Tipo", schoolGroupLabel(e.school_group)], ["Local", e.location_text], ["Patrimônio", e.asset_tag], ["Nº de série", e.serial_number], ...(admin && e.doc?.invoice_number ? [["Nota fiscal", `Nº ${e.doc.invoice_number}`]] : []), ["Nome", e.label], ["Plataforma e configuração", specs], ...EquipaSettings.describe(e.specs), ["Observações", e.notes], ["Atualizado", dt(e.updated_at)]].filter(([, v]) => v && v !== "—" || false);
   const primary = !e.is_active ? "" : e.status === "available" ? `<button class="btn btn-primary btn-lg btn-block" data-act="out" type="button">${icon("out", 20)} Retirar este</button>`
     : e.status === "in_use" ? `<button class="btn btn-primary btn-lg btn-block" data-act="return" type="button">${icon("back", 20)} Registrar devolução</button>`
     : e.status === "maintenance" && admin ? `<button class="btn btn-primary btn-lg btn-block" data-act="fix" type="button">${icon("check", 20)} Concluir manutenção</button>` : "";
@@ -209,7 +211,7 @@ function paintDeviceSheet(m, e, holder) {
     body: `<div class="dev-status s-${esc(st)}">${groupIcon(e.school_group, 22)}<div><b>${esc(statusLabel(st))}</b><small>${holder ? `Com ${esc(holder.custodian_name || holder.responsible_name || "não identificado")} · ${esc([holder.class_name, holder.destination].filter(Boolean).join(" · "))}${holder.due_at ? ` · ${esc(relativeDue(holder.due_at))}` : ""}` : e.is_active === false ? "Fora do catálogo — histórico preservado" : e.status === "available" ? "Pronto para retirar" : e.status === "maintenance" ? "Aguardando conserto" : ""}</small></div></div>
       ${primary}
       ${holder?.id ? `<button class="link" type="button" data-act="withdrawal">Ver a retirada completa</button>` : ""}
-      <dl class="info">${info.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`,
+      <dl class="info">${info.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${admin && e.doc?.warranty_until ? `<div><dt>Garantia</dt><dd>${warrantyPill(e.doc.warranty_until)}</dd></div>` : ""}</dl>`,
     foot: `<button class="btn" type="button" data-act="qr">${icon("qr", 18)}<span>QR</span></button>${admin ? `${["available", "unavailable"].includes(e.status) && e.is_active ? `<button class="btn" type="button" data-act="maint">${icon("tool", 18)}<span>Manutenção</span></button>` : ""}<button class="btn btn-ghost danger" type="button" data-act="delete" aria-label="Apagar">${icon("trash", 18)}</button><button class="btn btn-primary" type="button" data-act="edit">${icon("edit", 18)}<span>Editar</span></button>` : ""}`
   });
   const on = (a, fn) => qs(`[data-act="${a}"]`, m)?.addEventListener("click", fn);
@@ -245,7 +247,7 @@ async function openDeviceEdit(e, m, holder) {
       ${EquipaSettings.locationDatalist("edit-locs", devs.map(d => d.location_text))}
       ${statusOk ? `<fieldset class="field"><legend>Situação</legend><div class="segmented"><label><input type="radio" name="status" value="available" ${e.status === "available" ? "checked" : ""}><span>Disponível</span></label><label><input type="radio" name="status" value="unavailable" ${e.status === "unavailable" ? "checked" : ""}><span>Indisponível</span></label></div></fieldset>` : `<p class="hint">${icon("info", 15)} ${e.status === "in_use" ? "Em uso: registre a devolução para mudar a situação." : "Em manutenção: conclua a manutenção para mudar a situação."}</p>`}
       <details class="more" open><summary>Detalhes do note</summary>${EquipaSettings.specInputs({ ...e, brand: e.brand === "Não informado" ? "" : e.brand, specs: e.specs || {} })}</details>
-      <details class="more"><summary>Identificação e observações</summary><div class="grid-2">
+      <details class="more" ${e.doc?.invoice_number || e.doc?.warranty_until ? "open" : ""}><summary>Identificação, nota fiscal e garantia</summary>${EquipaDocs.fields(e.doc || {})}<div class="grid-2">
         <label class="field"><span>Patrimônio</span><input name="asset_tag" maxlength="80" value="${esc(e.asset_tag || "")}"></label>
         <label class="field"><span>Nº de série</span><input name="serial_number" maxlength="120" value="${esc(e.serial_number || "")}"></label>
         <label class="field"><span>Nome (opcional)</span><input name="label" maxlength="120" value="${esc(e.label || "")}"></label></div>
@@ -254,6 +256,7 @@ async function openDeviceEdit(e, m, holder) {
     </form>`,
     foot: `<button class="btn" type="button" id="edit-cancel">Cancelar</button><button class="btn btn-primary" type="submit" form="edit-form">Salvar</button>` });
   const form = qs("#edit-form", m);
+  EquipaDocs.fillDatalist(m);
   // Trocar o modelo oferece os dados herdados do novo modelo (sem apagar o que já foi digitado).
   form.elements.model.addEventListener("change", async () => {
     if (norm(form.elements.model.value) === norm(e.model)) { qs("#edit-inherit", m).textContent = ""; return; }
@@ -279,10 +282,16 @@ async function openDeviceEdit(e, m, holder) {
     if (!payload.code || !payload.model) return form.reportValidity();
     setBusy(b, true, "Salvando…");
     const { error } = await supabase.from("equipments").update(payload).eq("id", e.id);
+    if (!error) {
+      const docs = EquipaDocs.read(form);
+      const changed = (docs.invoice_number || null) !== (e.doc?.invoice_number || null) || (docs.warranty_until || null) !== (e.doc?.warranty_until || null);
+      if (changed) try { await EquipaDocs.saveEquipment([e.id], docs); } catch (de) { notify(de.message && !de.code ? de.message : errText(de), "warning"); }
+    }
     setBusy(b, false);
     if (error) return notify(/23505|duplicate/i.test(`${error.code} ${error.message}`) ? "Já existe outro equipamento com esse número, patrimônio ou série." : errText(error), "error");
     notify(`Nº ${payload.code} atualizado.`, "success"); invalidateData();
     const fresh = await getDevice(e.id).catch(() => ({ ...e, ...payload }));
+    fresh.doc = await EquipaDocs.equipmentDoc(e.id).catch(() => e.doc);
     paintDeviceSheet(m, fresh, holder);
     if (state.view === "devices") renderDevices(viewGen);
   });
@@ -302,11 +311,13 @@ async function openBulkEdit(list) {
       <label class="field"><span>Local</span><input name="location_text" maxlength="160" value="${esc(same("location_text"))}" placeholder="${keep}" list="bulk-locs"></label>
       ${EquipaSettings.locationDatalist("bulk-locs", devs.map(d => d.location_text))}
       <details class="more" open><summary>Detalhes dos notes</summary>${EquipaSettings.specInputs({}, { keepPlaceholder: keep })}</details>
+      <details class="more"><summary>Nota fiscal e garantia</summary><p class="hint">Uma nota costuma cobrir o lote inteiro: preencha uma vez e vale para todos.</p>${EquipaDocs.fields({}, { keep })}</details>
       <details class="more"><summary>Renumerar em sequência</summary><p class="hint">Troca os números na ordem atual (${esc(list[0].code)} → …). Útil quando o lote foi cadastrado com o número errado.</p>
         <div class="grid-2"><label class="field"><span>Prefixo</span><input name="prefix" maxlength="30" placeholder="Opcional"></label><label class="field"><span>Começar em</span><input name="start" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" placeholder="Ex.: 31"></label></div></details>
     </form>`,
     foot: `<button class="btn" type="button" data-close>Cancelar</button><button class="btn btn-primary" type="submit" form="bulk-form">Aplicar a ${list.length}</button>` });
   const form = qs("#bulk-form", m);
+  EquipaDocs.fillDatalist(m);
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
     const f = new FormData(form), b = qs('.sheet-foot [type="submit"]', m);
@@ -318,7 +329,8 @@ async function openBulkEdit(list) {
     if (payload.model && !payload.school_group) { const g = guessGroup(payload.model) || models.find(x => norm(x.name) === norm(payload.model))?.group; if (g) payload.school_group = g; }
     const start = clean(f.get("start")), prefix = clean(f.get("prefix"));
     if (start && !/^\d{1,8}$/.test(start)) return notify("O número inicial deve conter só dígitos.", "warning");
-    if (!Object.keys(payload).length && !specsPatch && !start) return notify("Preencha ao menos um campo para aplicar.", "warning");
+    const docsPatch = EquipaDocs.read(form, { onlyFilled: true });
+    if (!Object.keys(payload).length && !specsPatch && !start && !Object.keys(docsPatch).length) return notify("Preencha ao menos um campo para aplicar.", "warning");
     setBusy(b, true, "Aplicando…");
     try {
       const ids = list.map(d => d.id);
@@ -343,6 +355,7 @@ async function openBulkEdit(list) {
         await inBatches(sorted, d => supabase.from("equipments").update({ code: `__tmp_${d.id.slice(0, 8)}` }).eq("id", d.id));
         await inBatches(sorted.map((d, i) => [d, codes[i]]), ([d, code]) => supabase.from("equipments").update({ code }).eq("id", d.id));
       }
+      if (Object.keys(docsPatch).length) await EquipaDocs.saveEquipment(list.map(d => d.id), docsPatch);
       notify(`${list.length} equipamento(s) atualizado(s).`, "success");
       m.close(); state.devices.selected.clear(); invalidateData(); if (state.view === "devices") renderDevices(viewGen);
     } catch (error) { notify(error.message && !error.code ? error.message : errText(error), "error"); }

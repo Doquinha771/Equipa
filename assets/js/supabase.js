@@ -325,6 +325,7 @@ class QueryBuilder {
   gte(column, value) { this.filters.push([column, `gte.${formatFilterValue(value)}`]); return this; }
   lt(column, value) { this.filters.push([column, `lt.${formatFilterValue(value)}`]); return this; }
   lte(column, value) { this.filters.push([column, `lte.${formatFilterValue(value)}`]); return this; }
+  is(column, value) { this.filters.push([column, `is.${value === null ? "null" : value}`]); return this; }
   or(expression) { this.filters.push(["or", `(${String(expression)})`]); return this; }
   in(column, values) {
     const encoded = (values || []).map(v => `"${String(v).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`).join(",");

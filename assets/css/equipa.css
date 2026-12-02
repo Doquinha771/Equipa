@@ -1228,3 +1228,83 @@ button.kpi:hover { border-color: var(--line-strong); box-shadow: var(--shadow-1)
   .col-chart { grid-template-rows: 160px auto; }
   .rank-bars li { grid-template-columns: 24px 70px minmax(0, 1fr) 32px; }
 }
+
+/* ===================== Início 1.4.0 (v2): organizado em tabela e grade de 12 ===================== */
+.dash-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; }
+.dash-summary { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--ink-3); font-size: 13.5px; }
+.sum-fact b { font: 700 15px var(--mono); color: var(--ink); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.dash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash-actions .btn { min-height: 40px; padding: 0 14px; }
+.kpi-bar { display: block; height: 4px; margin-top: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.kpi-bar i { display: block; height: 100%; border-radius: inherit; background: var(--kc, var(--accent)); }
+.dash-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: stretch; }
+.dash-out { grid-column: span 8; } .dash-status { grid-column: span 4; }
+.dash-models { grid-column: span 8; } .dash-carts { grid-column: span 4; }
+.dash-grid > .card { display: flex; flex-direction: column; }
+.dash-grid > .card > .empty { flex: 1; align-content: center; }
+/* Tabela do painel: colunas fixas, cabeçalho discreto, linhas clicáveis. */
+.dt { display: grid; }
+.dt-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 170px; gap: 16px; align-items: center; width: 100%; padding: 11px var(--pad); border-top: 1px solid var(--line); text-align: left; min-height: 58px; }
+.dt-head { min-height: 0; padding-top: 8px; padding-bottom: 8px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); background: var(--surface-2); }
+button.dt-row:hover { background: var(--surface-2); }
+.dt-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.dt-row .num b { font: 700 15px var(--mono); }
+.dt-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dt-who > span:last-child { display: grid; min-width: 0; }
+.dt-who b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-who small { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-row.is-late .row-dot { background: var(--late); box-shadow: 0 0 0 4px var(--late-soft); }
+.dt-codes { min-width: 0; }
+.dt-codes .t-items { flex-wrap: nowrap; overflow: hidden; }
+.dt-codes .t-item { padding: 2px 7px; font-size: 12.5px; flex: none; }
+.t-item.more { color: var(--ink-3); }
+.dt-due { display: grid; gap: 5px; justify-items: end; text-align: right; font-size: 13px; }
+.dt-due b { font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.dt-due .t-bar { width: 100%; max-width: 150px; }
+.dt-models { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.5fr) 64px 56px; }
+.dash-status-body { grid-template-columns: 1fr; justify-items: center; gap: 14px; flex: 1; align-content: center; }
+.dash-status-body .dash-legend { width: 100%; }
+.dash-carts .cart-rows { grid-template-columns: 1fr; padding-bottom: 8px; }
+.dash-carts .cart-row:nth-child(2) { border-top: 1px solid var(--line); }
+.dash-carts .cart-row { grid-template-columns: 40px minmax(0, 1fr) 64px; }
+@media (max-width: 1280px) {
+  .dash-out, .dash-models { grid-column: 1 / -1; }
+  .dash-status, .dash-carts { grid-column: span 6; }
+}
+@media (max-width: 860px) {
+  .dash-head { flex-direction: column; align-items: stretch; }
+  .dash-actions .btn { flex: 1 1 40%; }
+  .dash-status, .dash-carts { grid-column: 1 / -1; }
+  .dt-head { display: none; }
+  .dt-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .dt-codes { display: none; }
+  .dt-models { grid-template-columns: minmax(0, 1fr) 48px 44px; }
+  .dt-models .hbar { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ===================== Notas fiscais ===================== */
+.inv-row { display: grid; grid-template-columns: minmax(120px, .9fr) minmax(180px, 1.5fr) 100px 120px 190px 90px; gap: 14px; align-items: center; width: 100%; padding: 11px var(--pad); border-top: 1px solid var(--line); text-align: left; font-size: 14px; }
+.inv-head { border-top: 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); background: var(--surface-2); }
+button.inv-row:hover { background: var(--surface-2); }
+.inv-row > span { min-width: 0; }
+.inv-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inv-num, .inv-who { display: grid; }
+.inv-num b, .inv-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-num small, .inv-who small { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-links { display: inline-flex; align-items: center; gap: 4px 10px; color: var(--ink-2); font: 700 13px var(--mono); }
+.inv-links .ic { color: var(--ink-3); margin-right: -6px; }
+.inv-form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.inv-form-grid .span-2 { grid-column: span 2; } .inv-form-grid .span-4 { grid-column: 1 / -1; }
+.inv-link { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.inv-link h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.inv-link h3 b { font: 700 12px var(--mono); padding: 1px 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); }
+.docs-fields { margin-bottom: 4px; }
+.nf-frame { aspect-ratio: 3.2 / 1; }
+@media (max-width: 1180px) { .inv-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 170px; } .inv-row > :nth-child(3), .inv-row > :nth-child(4), .inv-row > :nth-child(6) { display: none; } }
+@media (max-width: 860px) { .inv-head { display: none; } .inv-row { grid-template-columns: minmax(0, 1fr) auto; } .inv-row > .inv-who { display: none; } .inv-form-grid { grid-template-columns: 1fr 1fr; } .inv-form-grid .span-2 { grid-column: 1 / -1; } }
+
+/* Comanda: etiquetas numa linha própria, nome com largura total. */
+.tk .tk-meta { display: flex; align-items: center; gap: 6px; margin-bottom: -4px; }
+.tk .tk-meta .tk-id { margin-left: auto; }
+.tk-head .tk-count { flex: none; min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; }
+.out-more { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px var(--pad); border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }

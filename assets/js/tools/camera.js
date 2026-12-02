@@ -106,7 +106,8 @@ const EquipaCamera = (() => {
     checkout: { label: "Retirar", ic: "out", title: "Retirar pela câmera", sub: "Cada equipamento lido entra na comanda" },
     return: { label: "Receber", ic: "back", title: "Receber pela câmera", sub: "Cada equipamento lido é dado como devolvido" },
     audit: { label: "Conferir", ic: "cart", title: "Conferir carrinho", sub: "Leia os números; o Equipa mostra o que falta" },
-    register: { label: "Cadastrar", ic: "plus", title: "Cadastrar pela câmera", sub: "Mire no número do PC ou na etiqueta de baixo", admin: true }
+    register: { label: "Cadastrar", ic: "plus", title: "Cadastrar pela câmera", sub: "Mire no número do PC ou na etiqueta de baixo", admin: true },
+    invoice: { label: "Nota fiscal", ic: "receipt", title: "Escanear nota fiscal", sub: "Código de barras ou QR da nota", admin: true }
   };
   function close() { current?.stop(); current = null; }
   /**
@@ -117,6 +118,7 @@ const EquipaCamera = (() => {
   async function open(opts = {}) {
     let { mode = "find", onPick = null, onClose = null, doneLabel = "Concluir", title = "", expected = null, standalone = !opts.onPick } = opts;
     if (mode === "register" && !isAdmin()) return notify("Apenas administradores podem cadastrar equipamentos.", "error");
+    if (mode === "invoice") return scanInvoice();
     close();
     const register = mode === "register", collect = ["checkout", "return", "audit"].includes(mode);
     const basket = new Map();
@@ -166,6 +168,7 @@ const EquipaCamera = (() => {
       stop(false);
       if (k === "audit") return chooseCartForAudit();
       if (k === "return") return openReturnCamera();
+      if (k === "invoice") return scanInvoice();
       open({ mode: k });
     }));
     const flash = (text, kind = "") => { msg.hidden = false; msg.className = `cam-msg ${kind}`; msg.textContent = text; clearTimeout(flash.t); flash.t = setTimeout(() => { msg.hidden = true; }, 2600); };
@@ -427,5 +430,12 @@ const EquipaCamera = (() => {
       qsa("[data-c]", m).forEach(b => b.addEventListener("click", () => { m.close(); openCartAudit(map.carts[Number(b.dataset.c)], byCode); }));
     } catch (error) { setSheet(m, { body: emptyState("Não foi possível carregar.", errText(error), "warn") }); }
   }
-  return { open, close, parseText };
+  /** OCR de uma imagem inteira (usado pelo scanner de nota fiscal). Roda no navegador. */
+  async function readText(canvas) {
+    const w = await getOcr();
+    let { data } = await w.recognize(prepare(canvas, canvas.width, canvas.height, { x: 0, y: 0, w: 1, h: 1 }));
+    if (!/\d{4}/.test(data.text)) ({ data } = await w.recognize(prepare(canvas, canvas.width, canvas.height, { x: 0, y: 0, w: 1, h: 1 }, true)));
+    return data.text;
+  }
+  return { open, close, parseText, readText };
 })();

@@ -12,6 +12,7 @@ const VIEWS = {
   reports: { label: "Relatórios", ic: "chart", admin: true },
   users: { label: "Usuários", ic: "users", admin: true },
   audit: { label: "Auditoria", ic: "shield", admin: true },
+  invoices: { label: "Notas fiscais", ic: "receipt", admin: true },
   storage: { label: "Armazenamento", ic: "storage", admin: true },
   settings: { label: "Configurações", ic: "gear", admin: true }
 };
@@ -25,7 +26,7 @@ function mountShell() {
       <div class="side-brand">${brandMark(26)}<div><strong>Equipa</strong><small>E.E. Amador e Catharina</small></div></div>
       <button type="button" class="btn btn-primary side-cam" data-camera>${icon("camera", 19)}<span>Câmera</span></button>
       <nav class="side-nav" aria-label="Áreas"><span class="nav-label">Operação</span>${navBtn("home")}${navBtn("devices")}${navBtn("moves")}${navBtn("carts")}
-        ${admin ? `<span class="nav-label">Gestão</span>${navBtn("maintenance")}${navBtn("reports")}${navBtn("users")}${navBtn("audit")}${navBtn("storage")}${navBtn("settings")}` : ""}</nav>
+        ${admin ? `<span class="nav-label">Gestão</span>${navBtn("maintenance")}${navBtn("reports")}${navBtn("users")}${navBtn("invoices")}${navBtn("audit")}${navBtn("storage")}${navBtn("settings")}` : ""}</nav>
       <div class="side-foot"><div class="me"><span class="avatar">${initial}</span><div><strong>${esc(state.profile?.full_name || "Usuário")}</strong><small>${esc(roleLabel(state.profile?.role))}</small></div></div>
         <div class="side-tools"><button type="button" class="icon-btn" data-theme-toggle aria-label="Alternar tema"></button><button type="button" class="icon-btn" data-logout aria-label="Sair" title="Sair">${icon("logout", 19)}</button></div></div>
     </aside>
@@ -75,7 +76,7 @@ function openMoreSheet() {
   const admin = isAdmin();
   const item = v => `<button type="button" class="menu-item" data-go="${v}">${icon(VIEWS[v].ic, 20)}<span>${VIEWS[v].label}</span>${icon("chevron", 16)}</button>`;
   const m = openSheet({ size: "sm", title: esc(state.profile?.full_name || "Usuário"), subtitle: esc(roleLabel(state.profile?.role)),
-    body: `${admin ? `<p class="menu-title">Gestão</p><div class="menu">${item("maintenance")}${item("reports")}${item("users")}${item("audit")}${item("storage")}${item("settings")}</div>` : ""}
+    body: `${admin ? `<p class="menu-title">Gestão</p><div class="menu">${item("maintenance")}${item("reports")}${item("users")}${item("invoices")}${item("audit")}${item("storage")}${item("settings")}</div>` : ""}
       <div class="menu"><button type="button" class="menu-item" data-theme-toggle="label"></button><button type="button" class="menu-item danger" data-logout>${icon("logout", 20)}<span>Sair da conta</span></button></div>
       <p class="hint center">Equipa ${esc(config.version || "")} · coordenação e 3º A</p>` });
   setTheme(isDark() ? "dark" : "light");
@@ -97,7 +98,7 @@ async function navigate(view) {
   qs("#view").innerHTML = loadingState();
   qs("#selbar")?.remove();
   window.scrollTo({ top: 0, behavior: "instant" });
-  const render = { home: renderHome, devices: renderDevices, moves: renderMoves, carts: renderCarts, maintenance: renderMaintenance, reports: renderReports, users: renderUsers, audit: renderAudit, storage: renderStorage, settings: EquipaSettings.render }[view];
+  const render = { home: renderHome, devices: renderDevices, moves: renderMoves, carts: renderCarts, maintenance: renderMaintenance, reports: renderReports, users: renderUsers, audit: renderAudit, invoices: renderInvoices, storage: renderStorage, settings: EquipaSettings.render }[view];
   try { await render(gen); }
   catch (error) { if (alive(gen)) qs("#view").innerHTML = emptyState("Não foi possível carregar esta tela.", errText(error), "warn"); }
 }

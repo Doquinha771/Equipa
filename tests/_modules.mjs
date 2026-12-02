@@ -7,7 +7,7 @@ export const ORDER = [
   'core/ui', 'core/legal', 'core/core', 'core/data', 'core/auth', 'core/shell',
   'views/settings', 'tools/register', 'tools/labels', 'tools/camera',
   'views/home', 'views/devices', 'views/control', 'views/counter', 'views/returns', 'views/carts', 'views/export',
-  'views/maintenance', 'views/reports', 'views/users', 'views/audit', 'views/storage',
+  'views/maintenance', 'views/reports', 'views/users', 'views/audit', 'views/storage', 'views/invoices',
   'app'
 ];
 export const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');

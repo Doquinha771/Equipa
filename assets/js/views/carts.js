@@ -82,6 +82,8 @@ async function renderCartDetail(gen, cartId) {
   const cart = map.carts.find(c => String(c.cart_id) === String(cartId));
   if (!cart) { state.carts.open = null; return renderCarts(++viewGen); }
   const ds = (cart.equipment_codes || []).map(code => byCode.get(norm(code))).filter(Boolean).sort((a, b) => numSort(a.code, b.code));
+  const cartDoc = admin ? await EquipaDocs.cartDoc(cart.cart_id).catch(() => null) : null;
+  if (!alive(gen)) return;
   const byId = new Map(ds.map(d => [String(d.id), d]));
   const sel = new Set(), ui = { filter: "", focus: null };
   const cap = Number(cart.capacity || 0);
@@ -115,7 +117,8 @@ async function renderCartDetail(gen, cartId) {
     const free = list.filter(d => st(d) === "available");
     if (!list.length) {
       const models = [...ds.reduce((a, d) => a.set(modelKey(d), (a.get(modelKey(d)) || 0) + 1), new Map())];
-      panel.innerHTML = `<h3>Neste carrinho</h3><div class="ce-mix">${models.map(([k, v]) => `<span>${icon("laptop", 13)} ${v} × ${esc(k)}</span>`).join("") || "<span>Vazio</span>"}</div>
+      const docRows = cartDoc ? [["Nº de série", cartDoc.serial_number], ["Nota fiscal", cartDoc.invoice_number && `Nº ${cartDoc.invoice_number}`]].filter(([, v]) => v) : [];
+      panel.innerHTML = `${docRows.length || cartDoc?.warranty_until ? `<h3>Carrinho</h3><dl class="info info-1">${docRows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${cartDoc?.warranty_until ? `<div><dt>Garantia</dt><dd>${warrantyPill(cartDoc.warranty_until)}</dd></div>` : ""}</dl>` : ""}<h3>Neste carrinho</h3><div class="ce-mix">${models.map(([k, v]) => `<span>${icon("laptop", 13)} ${v} × ${esc(k)}</span>`).join("") || "<span>Vazio</span>"}</div>
         <p class="hint">${icon("info", 14)} Clique numa vaga para ver qual computador do inventário está nela (modelo, série, patrimônio, com quem está).</p>
         <div class="legend"><span class="lg s-available">Guardado</span><span class="lg s-in_use">Fora</span><span class="lg s-overdue">Atrasado</span><span class="lg s-maintenance">Manutenção</span></div>
         ${n("available") ? `<button class="btn btn-primary btn-block" type="button" data-act="out-all">${icon("out", 17)}Retirar do carrinho (${n("available")} livres)</button>` : ""}`;
@@ -228,11 +231,13 @@ async function openCart(token) {
   } catch (error) { notify(errText(error), "error"); }
 }
 async function openCartForm(rec = null) {
+  if (!isAdmin()) return notify("Apenas administradores criam ou editam carrinhos.", "error");
   const editing = !!rec?.id;
   const m = openSheet({ size: "full", className: "cart-editor", title: editing ? `Editar ${esc(cartName({ cart_name: rec.name, cart_number: rec.number }))}` : "Novo carrinho", subtitle: "Escolha entre os computadores registrados. Toque para pôr ou tirar.", body: loadingState("Carregando computadores…") });
   let devices, map;
   try { [devices, map] = await Promise.all([loadDevices({ force: true }), loadCartMap(true)]); }
   catch (error) { setSheet(m, { body: emptyState("Não foi possível carregar.", errText(error), "warn") }); return; }
+  const doc = editing ? await EquipaDocs.cartDoc(rec.id).catch(() => null) : null;
   if (!m.isConnected) return;
   const nextNumber = Math.max(0, ...map.carts.map(c => Number(c.cart_number) || 0)) + 1;
   const byId = new Map(devices.map(d => [String(d.id), d]));
@@ -259,6 +264,7 @@ async function openCartForm(rec = null) {
           <label class="field"><span>Nome</span><input name="name" maxlength="120" value="${esc(rec?.name || "")}" placeholder="Ex.: Carrinho azul"></label>
           <label class="field"><span>Onde fica</span><input name="location_text" maxlength="160" value="${esc(rec?.location_text || "")}" placeholder="Ex.: Sala maker" list="cart-locs"></label>
           ${EquipaSettings.locationDatalist("cart-locs", devices.map(d => d.location_text))}
+          <details class="more" ${doc ? "open" : ""}><summary>Nota fiscal, série e garantia</summary>${EquipaDocs.fields(doc || {}, { serial: doc?.serial_number || "" })}</details>
         </form>
         <div class="ce-sum" id="ce-sum"></div>
         <div class="ce-in"><div class="section-head"><h3>No carrinho</h3><span class="row-wrap"><button type="button" class="btn btn-sm btn-ghost danger" id="ce-rm-sel" hidden></button><button type="button" class="link" id="ce-clear">Tirar todos</button></span></div><p class="hint">Clique num número para tirar · arraste por cima de vários para marcar.</p><div class="ce-chips" id="ce-in"></div></div>
@@ -268,6 +274,7 @@ async function openCartForm(rec = null) {
     foot: `${editing ? `<button class="btn btn-ghost danger" type="button" id="cart-off">Desativar</button>` : ""}<span class="foot-info" id="ce-foot"></span><button class="btn" type="button" data-close>Cancelar</button><button class="btn btn-primary btn-lg" type="submit" form="cart-form" id="ce-save">Salvar carrinho</button>` });
 
   const form = qs("#cart-form", m), groupsHost = qs("#ce-groups", m);
+  EquipaDocs.fillDatalist(m);
   const groupKey = d => ui.by === "type" ? schoolGroupLabel(d.school_group) : modelKey(d);
   const free = d => !otherCart(d) && !chosen.has(String(d.id));
   const add = ids => { const cap = Number(form.elements.capacity.value) || 0; let n = 0; for (const id of ids) { if (cap && chosen.size >= cap) { notify(`O carrinho tem ${cap} vagas.`, "warning"); break; } if (!chosen.has(id)) { chosen.add(id); n++; } } return n; };
@@ -363,6 +370,14 @@ async function openCartForm(rec = null) {
       if (qs("#ce-setloc", m).checked && args.p_location_text) {
         const ids = list.filter(d => norm(d.location_text) !== norm(args.p_location_text)).map(d => d.id);
         for (let i = 0; i < ids.length; i += 100) await supabase.from("equipments").update({ location_text: args.p_location_text }).in("id", ids.slice(i, i + 100));
+      }
+      // Nota fiscal, série e garantia do carrinho (tabela própria; não trava o salvamento do carrinho).
+      const docs = EquipaDocs.read(form);
+      if (doc || Object.values(docs).some(Boolean)) {
+        try {
+          const id = editing ? rec.id : (await loadCartMap(true)).carts.find(c => Number(c.cart_number) === number)?.cart_id;
+          await EquipaDocs.saveCart(id, docs);
+        } catch (de) { notify(de.message && !de.code ? de.message : errText(de), "warning"); }
       }
       notify(editing ? `Carrinho atualizado: ${list.length} computador(es).` : res.data?.reused ? "Carrinho reativado com o mesmo número e QR." : `Carrinho criado com ${list.length} computador(es).`, "success");
       m.close(); cartMapCache.at = 0; invalidateData(); if (state.view === "carts") refreshView();

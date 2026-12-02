@@ -102,8 +102,8 @@ async function renderMoves(gen) {
     }
     const tn = tone(tk.due), p = usedPct(tk);
     return `<article class="tk tk-${tn}" data-w="${esc(tk.id)}" tabindex="0" role="button" aria-label="Comanda ${esc(tk.id)} de ${esc(tk.name)}">
-      <header class="tk-head"><span class="tk-name"><b>${esc(tk.name)}</b><small>${[tk.role ? roleLabel(tk.role) : "", tk.place].filter(Boolean).map(esc).join(" · ") || "Sem turma ou local"}</small></span>
-        <span class="tk-meta"><span class="tk-tag">${{ late: "Atrasada", soon: "Vence logo", ok: "No prazo" }[tn]}</span>${tk.mine ? `<span class="t-mine">minha</span>` : ""}<span class="tk-id">#${esc(tk.id)}</span></span></header>
+      <div class="tk-meta"><span class="tk-tag">${{ late: "Atrasada", soon: "Vence logo", ok: "No prazo" }[tn]}</span>${tk.mine ? `<span class="t-mine">minha</span>` : ""}<span class="tk-id">#${esc(tk.id)}</span></div>
+      <header class="tk-head"><span class="tk-name"><b title="${esc(tk.name)}">${esc(tk.name)}</b><small title="${esc(tk.place || "")}">${[tk.role ? roleLabel(tk.role) : "", tk.place].filter(Boolean).map(esc).join(" · ") || "Sem turma ou local"}</small></span><span class="tk-count" title="equipamentos">${tk.items.length}</span></header>
       ${chips(tk.items)}
       <div class="tk-progress"><span class="t-bar"><i style="width:${p ?? 0}%"></i></span><span class="tk-since" data-since="${esc(tk.start || "")}">${tk.start ? `saiu há ${span(Math.round((Date.now() - new Date(tk.start)) / 60000))}` : ""}</span></div>
       <footer class="tk-foot"><span class="tk-due">${icon("clock", 14)}${esc(dueLine(tk))}</span><button type="button" class="btn btn-sm ${tn === "late" ? "btn-danger" : "btn-primary"}" data-receive="${esc(tk.id)}">${icon("back", 15)}Receber</button></footer>
@@ -117,10 +117,12 @@ async function renderMoves(gen) {
       ...ro.flatMap(tk => tk.items.map(i => ({ ...i, tk, t: "other" })))
     ].sort((a, b) => rank[a.t] - rank[b.t] || new Date(a.tk.due || 8.64e15) - new Date(b.tk.due || 8.64e15) || numSort(a.code, b.code));
     if (!list.length) return emptyState("Nenhum computador fora agora.", "Quando alguém retirar, cada computador aparece aqui numa linha.", "check");
+    // Com centenas fora, mostra em blocos de 150 para a página não ficar enorme.
+    const limit = s.itemsLimit || 150, shown = list.slice(0, limit);
     const dueTxt = tk => { if (!tk.due) return tk.readonly ? "—" : "Sem prazo"; const m = minutesTo(tk.due); return `${hhmm(tk.due)}${dayLabel(tk.due) !== "hoje" ? ` ${dayLabel(tk.due)}` : ""} · ${m < 0 ? "atrasada há" : "em"} ${span(m)}`; };
     return `<section class="card out-table" aria-label="Computadores retirados">
       <div class="out-row out-head" aria-hidden="true"><span>Nº</span><span>Modelo</span><span>Com quem</span><span>Onde</span><span>Saiu</span><span>Prazo</span><span></span></div>
-      ${list.map(x => `<div class="out-row o-${x.t}" data-out-dev="${esc(x.id)}" role="button" tabindex="0" aria-label="Nº ${esc(x.code)} com ${esc(x.tk.name)}">
+      ${shown.map(x => `<div class="out-row o-${x.t}" data-out-dev="${esc(x.id)}" role="button" tabindex="0" aria-label="Nº ${esc(x.code)} com ${esc(x.tk.name)}">
         <span class="o-num">${esc(x.code)}</span>
         <span class="o-model">${esc(x.model || "—")}</span>
         <span class="o-who"><b>${esc(x.tk.name)}</b>${x.tk.role ? `<small>${esc(roleLabel(x.tk.role))}${x.tk.declared ? " · declarado" : ""}</small>` : ""}</span>
@@ -129,6 +131,7 @@ async function renderMoves(gen) {
         <span class="o-due">${esc(dueTxt(x.tk))}</span>
         <span class="o-act">${x.tk.readonly ? "" : `<button type="button" class="btn btn-sm btn-ghost" data-w-open="${esc(x.tk.id)}" title="Ver a comanda #${esc(x.tk.id)}">#${esc(x.tk.id)}</button><button type="button" class="btn btn-sm ${x.t === "late" ? "btn-danger" : "btn-primary"}" data-receive="${esc(x.tk.id)}">${icon("back", 15)}Receber</button>`}</span>
       </div>`).join("")}
+      ${list.length > shown.length ? `<div class="out-more"><span>Mostrando ${shown.length} de ${list.length}</span><button type="button" class="btn btn-sm" data-more-items>Mostrar mais ${Math.min(150, list.length - shown.length)}</button></div>` : ""}
     </section>`;
   };
 
@@ -171,6 +174,7 @@ async function renderMoves(gen) {
     qsa("[data-receive]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); openWithdrawal(b.dataset.receive, { receiveAll: true }); }));
     qsa("[data-ro]").forEach(b => b.addEventListener("click", () => { const tk = ro[Number(b.dataset.ro)]; if (tk) openReadonlyTicket(tk); }));
     qsa("[data-urg]").forEach(b => b.addEventListener("click", () => { s.urg = b.dataset.urg; paint(); }));
+    qs("[data-more-items]")?.addEventListener("click", () => { s.itemsLimit = (s.itemsLimit || 150) + 150; paint(); });
   };
   paint();
   // Relógios das comandas andam sozinhos; os dados recarregam a cada minuto.

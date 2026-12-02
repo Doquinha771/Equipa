@@ -71,68 +71,63 @@ async function renderHome(gen) {
     return { c, n: ds.length, cap: Number(c.capacity) || ds.length, cc };
   });
 
-  const kpi = (key, n, label, sub, ic) => `<button type="button" class="kpi kpi-${key} ${key === "overdue" && n ? "alert" : ""}" data-stat="${key}"><span class="kpi-top"><span class="kpi-ic">${icon(ic, 18)}</span><span class="kpi-label">${label}</span></span><b>${Number(n).toLocaleString("pt-BR")}</b><small>${sub}</small></button>`;
+  /* ---- Layout (1.4.0): resumo + ações · 4 indicadores · Fora agora | Inventário · Modelos | Carrinhos ---- */
+  const share = n => total ? Math.round(n * 100 / total) : 0;
+  const kpi = (key, n, label, sub, ic, bar = null) => `<button type="button" class="kpi kpi-${key} ${key === "overdue" && n ? "alert" : ""}" data-stat="${key}"><span class="kpi-top"><span class="kpi-ic">${icon(ic, 18)}</span><span class="kpi-label">${label}</span></span><b>${Number(n).toLocaleString("pt-BR")}</b><small>${sub}</small>${bar == null ? "" : `<span class="kpi-bar"><i style="width:${bar}%"></i></span>`}</button>`;
   const quick = (id, ic, label, cls = "") => `<button type="button" class="btn ${cls}" id="${id}">${icon(ic, 18)}<span>${label}</span></button>`;
+  const fact = (n, label) => `<span class="sum-fact"><b>${Number(n).toLocaleString("pt-BR")}</b>${label}</span>`;
 
   qs("#view").innerHTML = `
-    <div class="dash-actions">
-      ${quick("a-out", "out", "Retirar", "btn-primary")}${quick("a-back", "back", "Receber")}${quick("a-cam", "camera", "Câmera")}
-      ${admin ? quick("a-add", "plus", "Cadastrar") : quick("a-list", "cart", "Carrinhos")}
+    <div class="dash-head">
+      <div class="dash-summary">${fact(total, "no inventário")}${fact(open.length, open.length === 1 ? "comanda aberta" : "comandas abertas")}${fact(itemsOutToday, "retirados hoje")}${fact(itemsBackToday, "devolvidos hoje")}</div>
+      <div class="dash-actions">${quick("a-cam", "camera", "Câmera", "btn-ghost")}${admin ? quick("a-add", "plus", "Cadastrar") : quick("a-list", "cart", "Carrinhos")}${quick("a-back", "back", "Receber")}${quick("a-out", "out", "Retirar", "btn-primary")}</div>
     </div>
 
-    <section class="kpis" aria-label="Situação agora">
-      ${kpi("total", total, "Inventário", `${groupDevices(devices).length} modelo(s) · ${map.carts.length} carrinho(s)`, "devices")}
-      ${kpi("available", counts.available || 0, "Disponíveis", `${pctOf(counts.available || 0, total)}% do inventário`, "check")}
-      ${kpi("in_use", counts.in_use || 0, "Em uso", `${open.length} comanda(s) aberta(s)`, "out")}
-      ${kpi("overdue", overdue, "Atrasadas", overdue ? "Cobrar devolução" : "Tudo no prazo", "clock")}
-      ${kpi("maintenance", counts.maintenance || 0, "Manutenção", (counts.unavailable || 0) ? `+ ${counts.unavailable} indisponível(is)` : "Fora de uso agora", "tool")}
+    <section class="kpis kpis-4" aria-label="Situação agora">
+      ${kpi("available", counts.available || 0, "Disponíveis", `${share(counts.available || 0)}% do inventário`, "check", share(counts.available || 0))}
+      ${kpi("in_use", counts.in_use || 0, "Em uso", `${share(counts.in_use || 0)}% do inventário`, "out", share(counts.in_use || 0))}
+      ${kpi("overdue", overdue, "Atrasadas", overdue ? `${lateIds.size} equipamento(s) fora do prazo` : "Tudo dentro do prazo", "clock")}
+      ${kpi("maintenance", counts.maintenance || 0, "Manutenção", (counts.unavailable || 0) ? `+ ${counts.unavailable} indisponível(is)` : "Nenhum indisponível", "tool", share(counts.maintenance || 0))}
     </section>
 
     <div class="dash-grid">
-      <section class="card dash-status">
-        <header class="card-head"><h2>Situação do inventário</h2><span class="count">${total}</span></header>
-        <div class="dash-status-body">${total ? statusRing(counts, total) : emptyState("Nenhum equipamento ainda.", "", "devices")}
-          <ul class="dash-legend">${HOME_STATES.map(([k, l]) => `<li><i class="s-${k}"></i><span>${l}</span><b>${counts[k] || 0}</b><small>${pctOf(counts[k] || 0, total)}%</small></li>`).join("")}${lateIds.size ? `<li class="late"><i class="s-overdue"></i><span>Atrasados</span><b>${lateIds.size}</b><small></small></li>` : ""}</ul></div>
-      </section>
-
       <section class="card dash-out">
-        <header class="card-head"><h2>Fora agora</h2>${rows.length ? `<button type="button" class="link" id="see-moves">Abrir Controle</button>` : ""}</header>
-        ${rows.length ? `<div class="rows">${rows.map(r => {
-          const late = isLate(r), n = Number(r.pending_count || r.total_count || 1), codes = codesOf.get(String(r.withdrawal_id)) || [], p = usedPct(r);
-          return `<button type="button" class="row out-line ${late ? "row-late" : ""}" data-w="${esc(r.withdrawal_id)}">
-            <span class="row-dot"></span>
-            <span class="row-main"><b>${esc(r.custodian_name || r.responsible_name || "Não identificado")}</b><small>${esc([r.class_name, r.destination].filter(Boolean).join(" · ") || "Sem turma")} · ${n} ${n === 1 ? "equipamento" : "equipamentos"}</small>
-              ${p == null ? "" : `<span class="t-bar ${late ? "late" : ""}"><i style="width:${p}%"></i></span>`}</span>
-            <span class="t-items home-codes">${codes.slice(0, 6).map(c => `<span class="t-item">${esc(c)}</span>`).join("")}${codes.length > 6 ? `<span class="t-item">+${codes.length - 6}</span>` : ""}</span>
-            <span class="row-side ${late ? "danger" : ""}">${esc(relativeDue(r.due_at))}</span></button>`;
-        }).join("")}</div>` : emptyState("Nenhum equipamento fora", "Quando alguém retirar, a comanda aparece aqui.", "check")}
+        <header class="card-head"><h2>Fora agora</h2><button type="button" class="link" id="see-moves">Abrir Controle</button></header>
+        ${rows.length ? `<div class="dt" role="table" aria-label="Comandas abertas">
+          <div class="dt-row dt-head" role="row"><span>Responsável</span><span>Equipamentos</span><span>Prazo</span></div>
+          ${rows.map(r => {
+            const late = isLate(r), n = Number(r.pending_count || r.total_count || 1), codes = codesOf.get(String(r.withdrawal_id)) || [], p = usedPct(r);
+            return `<button type="button" class="dt-row ${late ? "is-late" : ""}" role="row" data-w="${esc(r.withdrawal_id)}">
+              <span class="dt-who"><span class="row-dot"></span><span><b>${esc(r.custodian_name || r.responsible_name || "Não identificado")}</b><small>${esc([r.class_name, r.destination].filter(Boolean).join(" · ") || "Sem turma")}</small></span></span>
+              <span class="dt-codes"><span class="t-items">${codes.slice(0, 4).map(c => `<span class="t-item">${esc(c)}</span>`).join("")}${(codes.length || n) > 4 ? `<span class="t-item more">+${(codes.length || n) - 4}</span>` : ""}</span></span>
+              <span class="dt-due"><b class="${late ? "danger" : ""}">${esc(relativeDue(r.due_at))}</b>${p == null ? "" : `<span class="t-bar ${late ? "late" : ""}"><i style="width:${p}%"></i></span>`}</span>
+            </button>`;
+          }).join("")}</div>` : emptyState("Nenhum equipamento fora", "Quando alguém retirar, a comanda aparece aqui.", "check")}
       </section>
 
-      <section class="card dash-today">
-        <header class="card-head"><h2>Hoje</h2><span class="count">${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(new Date())}</span></header>
-        <div class="today-grid">
-          <div><span class="kpi-ic">${icon("out", 16)}</span><b>${itemsOutToday}</b><small>equipamento(s) retirado(s)</small></div>
-          <div><span class="kpi-ic">${icon("back", 16)}</span><b>${itemsBackToday}</b><small>equipamento(s) devolvido(s)</small></div>
-          <div><span class="kpi-ic">${icon("board", 16)}</span><b>${outToday.length}</b><small>comanda(s) aberta(s) hoje</small></div>
-          <div class="${overdue ? "is-late" : ""}"><span class="kpi-ic">${icon("clock", 16)}</span><b>${overdue}</b><small>atrasada(s) agora</small></div>
-        </div>
+      <section class="card dash-status">
+        <header class="card-head"><h2>Inventário</h2><span class="count">${total}</span></header>
+        <div class="dash-status-body">${total ? statusRing(counts, total) : ""}
+          <ul class="dash-legend">${HOME_STATES.map(([k, l]) => `<li><i class="s-${k}"></i><span>${l}</span><b>${counts[k] || 0}</b><small>${pctOf(counts[k] || 0, total)}%</small></li>`).join("")}</ul></div>
       </section>
 
       <section class="card dash-models">
         <header class="card-head"><h2>Disponibilidade por modelo</h2><button type="button" class="link" id="see-devices">Ver equipamentos</button></header>
-        ${models.length ? `<div class="model-rows">${models.map(m => `<button type="button" class="model-row" data-model="${esc(m.name)}">
+        ${models.length ? `<div class="dt" role="table" aria-label="Disponibilidade por modelo">
+          <div class="dt-row dt-head dt-models" role="row"><span>Modelo</span><span>Situação</span><span class="num">Livres</span><span class="num">Total</span></div>
+          ${models.map(m => `<button type="button" class="dt-row dt-models" role="row" data-model="${esc(m.name)}">
             <span class="model-name">${groupIcon(m.group, 18)}<b>${esc(m.name)}</b></span>
             ${stateBar(m.c, m.total)}
-            <span class="model-num"><b>${m.c.available || 0}</b>/${m.total} livres</span></button>`).join("")}</div>
-          <div class="legend dash-key">${HOME_STATES.map(([k, l]) => `<span class="lg s-${k}">${l}</span>`).join("")}</div>` : emptyState("Sem equipamentos cadastrados.", "", "devices")}
+            <span class="num"><b>${m.c.available || 0}</b></span><span class="num muted">${m.total}</span></button>`).join("")}
+          </div><div class="legend dash-key">${HOME_STATES.map(([k, l]) => `<span class="lg s-${k}">${l}</span>`).join("")}</div>` : emptyState("Sem equipamentos cadastrados.", "", "devices")}
       </section>
 
       <section class="card dash-carts">
-        <header class="card-head"><h2>Carrinhos</h2>${map.carts.length ? `<button type="button" class="link" id="see-carts">Abrir carrinhos</button>` : ""}</header>
+        <header class="card-head"><h2>Carrinhos</h2>${map.carts.length ? `<button type="button" class="link" id="see-carts">Abrir</button>` : ""}</header>
         ${carts.length ? `<div class="cart-rows">${carts.map(({ c, n, cap, cc }) => `<button type="button" class="cart-row" data-cart="${esc(c.cart_id)}">
             <span class="cart-num">${esc(c.cart_number)}</span>
             <span class="cart-info"><b>${esc(cartName(c))}</b><small>${esc(c.location_text || "Sem local")}</small>${stateBar(cc, n)}</span>
-            <span class="model-num"><b>${cc.available || 0}</b>/${cap} no lugar</span></button>`).join("")}</div>` : emptyState("Nenhum carrinho cadastrado.", "", "cart")}
+            <span class="model-num"><b>${cc.available || 0}</b>/${cap}</span></button>`).join("")}</div>` : emptyState("Nenhum carrinho cadastrado.", "", "cart")}
       </section>
     </div>`;
 

@@ -52,4 +52,20 @@ assert.match(sql, /'LIBERAR'/);
 assert.match(shell, /storage: \{ label: "Armazenamento"/);
 assert.match(storage, /rpc\("equipa_storage_manage"/);
 assert.match(storage, /yearsLabel/);
+// Notas fiscais, garantia e travas de administração
+const inv = js('views/invoices'), carts = js('views/carts'), sqlNf = read('supabase/migrations/20261201010000_equipa_1_4_0_notas_fiscais.sql');
+assert.match(inv, /function valid\(k\)/, 'Chave de acesso confere o dígito verificador');
+assert.match(inv, /chNFe=\|\[\?&\]p=/, 'Lê a chave no QR da NFC-e');
+assert.match(inv, /navigate\("invoices"\)/, 'Scanner leva direto para a aba Notas fiscais');
+assert(!/prompt\(/.test(inv), 'Sem caixas nativas do navegador');
+assert.match(shell, /invoices: \{ label: "Notas fiscais", ic: "receipt", admin: true \}/);
+assert.match(dev, /EquipaDocs\.fields\(/, 'Equipamento tem NF e garantia');
+assert.match(carts, /EquipaDocs\.fields\(doc \|\| \{\}, \{ serial:/, 'Carrinho tem NF, série e garantia');
+assert.match(carts, /Apenas administradores criam ou editam carrinhos/);
+for (const t of ['equipa_invoices', 'equipa_equipment_docs', 'equipa_cart_docs']) assert.match(sqlNf, new RegExp(`alter table public\.${t} enable row level security`));
+assert.match(sqlNf, /equipa_units_admin_guard before insert or update or delete on public\.equipment_units/);
+assert.match(sqlNf, /equipa_carts_admin_guard/);
+assert.match(sqlNf, /'code', 'variant_id', 'serial_number'/, 'Retirada/devolução (situação) continua livre; cadastro não');
+// Controle com muitos retirados: lista por computador em blocos
+assert.match(control, /itemsLimit/);
 console.log('Patch Notes 1.4.0 — aprovada.');

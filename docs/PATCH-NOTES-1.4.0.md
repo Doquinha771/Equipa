@@ -20,12 +20,40 @@
   e o quadro-guia em resolução maior, então QR pequeno ou longe é achado antes.
 - Um bipe curto confirma cada leitura (além da vibração no celular).
 
+## Início
+- Mais limpo e alinhado: resumo do dia com as ações ao lado, quatro indicadores com
+  a fatia do inventário, "Fora agora" em tabela (responsável, números, prazo) ao lado
+  do anel do inventário, e "Disponibilidade por modelo" em tabela ao lado dos carrinhos.
+
 ## Computadores retirados
 - No **Controle**, além das **Comandas**, há a visão **Por computador**: uma linha
   por computador com número, modelo, quem está com ele, onde, que horas saiu e o
   prazo, além do botão **Receber**. Os atrasados vêm primeiro, destacados em vermelho.
 - Cada comanda mostra uma barra com quanto do prazo já passou.
 - No **Início**, "Fora agora" mostra os números de cada retirada.
+- Testado com 70 comandas e 319 computadores fora (uma comanda com 60): nada vaza
+  da tela, nomes longos são cortados com reticências, e a lista "Por computador"
+  mostra 150 por vez com "Mostrar mais".
+
+## Notas fiscais e garantia (novo, em Gestão)
+- **Aba Notas fiscais:** lista com número, série, emitente, CNPJ, emissão, valor,
+  situação da garantia e quantos equipamentos e carrinhos estão ligados a cada nota.
+  Indicadores de garantia vencendo (90 dias) e vencida.
+- **Scanner da nota fiscal:** lê o código de barras da DANFE ou o QR da NFC-e (a
+  chave de 44 dígitos), confere o dígito verificador e já preenche número, série,
+  CNPJ e mês. Ao ler, vai direto para a aba Notas fiscais com a nota aberta. Sem
+  leitura automática, dá para fotografar os números da chave ou digitar. Também
+  aparece como modo **Nota fiscal** na câmera (administração).
+- **Equipamentos:** campos de nota fiscal e vencimento da garantia (o nº de série já
+  existia), na ficha, na edição e na edição em grupo (uma nota vale para o lote todo).
+- **Carrinhos (plataformas):** nota fiscal, nº de série e vencimento da garantia.
+- Na nota, os equipamentos são vinculados por intervalo (`1-30, PD-01-PD-12`), e a
+  garantia da nota pode ser aplicada a todos de uma vez.
+
+## Permissões
+- Cadastrar, editar dados de cadastro e apagar equipamentos e carrinhos é **só da
+  administração**, conferido também no banco. Professores e alunos continuam
+  retirando, devolvendo e consultando normalmente.
 
 ## Organização visual
 - Uma grade única para o site todo: mesmos espaços entre blocos, mesma altura em

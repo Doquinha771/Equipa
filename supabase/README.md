@@ -77,15 +77,28 @@ Para conferir:
 select to_regprocedure('public.equipa_purge_equipment(uuid[])') is not null as purge_ok;
 ```
 
-## 1.4.0 — Patch Notes (A APLICAR)
+## 1.4.0 — Patch Notes (aplicada em 01/12/2026)
 
-Ainda **não foi aplicada nem testada no banco real**: foi escrita a partir destes
-arquivos, sem acesso ao banco. Faça nesta ordem:
+Situação em 01/12/2026:
+- `20261201000000_equipa_1_4_0_patch_notes.sql` já estava aplicada no banco.
+- `20261201010000_equipa_1_4_0_notas_fiscais.sql` aplicada pelo conector do Supabase
+  e conferida: 3 tabelas com RLS (só administração; `anon` sem acesso), 3 travas ativas,
+  282 equipamentos e 4 carrinhos intactos. Teste com sessão de aluno, desfeito no fim:
+  não muda número nem tira do carrinho, não cria nem vê notas; campos livres (os que
+  retirada e devolução usam) continuam liberados; administração edita e cria normalmente.
+  `is_active` ficou fora da trava porque retirada e devolução regravam `is_active = true`.
+- Ainda manual no painel: desligar **Confirm email** e ajustar **Rate Limits** (passos 3 e 4).
+
+Ordem para instalar em outro banco:
 
 1. **Backup**: Supabase → Database → Backups (ou exporte antes).
-2. **SQL Editor** → cole e rode
-   `migrations/20261201000000_equipa_1_4_0_patch_notes.sql`. É uma transação só:
-   se der erro, nada muda. Envie a mensagem de erro, se houver.
+2. **SQL Editor** → cole e rode, nesta ordem (cada uma é uma transação só: se der
+   erro, nada muda; envie a mensagem de erro, se houver):
+   1. `migrations/20261201000000_equipa_1_4_0_patch_notes.sql`
+   2. `migrations/20261201010000_equipa_1_4_0_notas_fiscais.sql` — notas fiscais,
+      garantia de equipamentos e carrinhos, e a trava "só administração cadastra,
+      edita dados de cadastro e apaga" (equipamentos, carrinhos e vagas). Retirar e
+      devolver continuam liberados para professores e alunos.
 3. **Desligar o e-mail de confirmação**: Authentication → Sign In / Providers →
    Email → desmarque **Confirm email** → Save. Sem isso o Supabase continua
    mandando o e-mail (e travando cadastros no limite de e-mails do plano gratuito).
@@ -106,7 +119,9 @@ select
   to_regprocedure('public.equipa_storage_manage(text,jsonb)') is not null as armazenamento,
   to_regprocedure('private.equipa_purge_rows(regclass,text,text[],integer)') is not null as exclusao_real,
   (select count(*) from auth.users where email_confirmed_at is null) as contas_sem_confirmar,
-  (select string_agg(jobname, ', ') from cron.job where jobname like 'equipa-%') as agendamentos;
+  (select string_agg(jobname, ', ') from cron.job where jobname like 'equipa-%') as agendamentos,
+  to_regclass('public.equipa_invoices') is not null as notas_fiscais,
+  (select count(*) from pg_trigger where tgname in ('equipa_units_admin_guard', 'equipa_carts_admin_guard', 'equipa_cart_items_admin_guard')) as travas_admin;
 ```
 
 O que muda:
